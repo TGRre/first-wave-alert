@@ -1,0 +1,573 @@
+"""Hebrew Telegram channel broadcaster, confirmed flood updates, and Admin HITL prompts."""
+
+from __future__ import annotations
+
+import html
+import logging
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Optional
+
+import httpx
+
+from src.clients.http_utils import build_http_client, request_with_retry
+from src.models import AlertSeverity, ConfirmationSource, FloodEvaluation
+
+logger = logging.getLogger(__name__)
+
+TELEGRAM_API_BASE = "https://api.telegram.org"
+TELEGRAM_CAPTION_LIMIT = 1024
+
+SEVERITY_BADGES: dict[AlertSeverity, str] = {
+    AlertSeverity.MEDIUM: "🟡 בינוני",
+    AlertSeverity.HIGH: "🟠 גבוה",
+    AlertSeverity.CRITICAL: "🔴 גבוה מאוד",
+}
+
+SAFETY_DISCLAIMER_HE = (
+    "🛡️ <b>אזהרת בטיחות:</b> יש לצפות בשיטפון אך ורק מהגשר או ממקום גבוה ובטוח — "
+    "אין לרדת או להיכנס לערוץ הנחל היבש בשום אופן!"
+)
+
+
+@dataclass(frozen=True)
+class DeliveryResult:
+    """Outcome of a notification dispatch (live Telegram or dry-run)."""
+
+    delivered: bool
+    method: str  # "sendPhoto" | "sendMessage" | "dry_run" | "failed"
+    message_text: str
+    message_id: Optional[int] = None
+    saved_radar_path: Optional[Path] = None
+    error: Optional[str] = None
+
+
+def _stream_name_with_nahal(name_he: str) -> str:
+    """Ensure Hebrew stream name reads naturally after 'ב' without duplicating 'נחל'."""
+    cleaned = name_he.strip()
+    if cleaned.startswith("נחל "):
+        return cleaned
+    return f"נחל {cleaned}"
+
+
+def build_admin_inline_keyboard(stream_id: str) -> dict[str, Any]:
+    """Build Telegram inline_keyboard payload for Admin HITL flood verification."""
+    return {
+        "inline_keyboard": [
+            [
+                {
+                    "text": "✅ אשר שיטפון פעיל (פרסם עדכון לערוץ)",
+                    "callback_data": f"confirm:{stream_id}",
+                }
+            ],
+            [
+                {
+                    "text": "❌ התרעת שווא / יבש (סמן לתחקור)",
+                    "callback_data": f"false_alarm:{stream_id}",
+                }
+            ],
+        ]
+    }
+
+
+def format_hebrew_alert(evaluation: FloodEvaluation) -> str:
+    """Build a concise, RTL-friendly Hebrew HTML alert message (<= 1024 chars for photo captions)."""
+    stream_name = html.escape(evaluation.stream_name_he)
+    obs_point = html.escape(evaluation.observation_point_name)
+
+    if evaluation.is_escalation:
+        header = f"🚨 <b>הסלמה בעוצמת הגשם — {stream_name} (גל ראשון)</b>"
+    else:
+        header = f"🌊 <b>התראת גל ראשון — {stream_name}</b>"
+
+    severity = evaluation.severity or AlertSeverity.MEDIUM
+    severity_badge = SEVERITY_BADGES[severity]
+
+    lines: list[str] = [
+        header,
+        f"📍 <b>נקודת תצפית:</b> {obs_point}",
+        f"⚠️ <b>רמת חומרה / ביטחון:</b> {severity_badge}",
+    ]
+
+    if evaluation.rss_warning.active:
+        raw_title = evaluation.rss_warning.matched_title or "אזהרת שיטפונות באזור"
+        trimmed_title = raw_title[:110] + ("..." if len(raw_title) > 110 else "")
+        lines.append(f'🏛️ <b>אזהרת השמ"ט פעילה:</b> {html.escape(trimmed_title)}')
+
+    lines.append("")
+    lines.append("🌧️ <b>תחנות מדווחות (עוצמת גשם):</b>")
+    for st in evaluation.triggering_stations:
+        st_name = html.escape(st.station_name_he)
+        lines.append(
+            f"• {st_name}: <b>{st.mm_30m:.1f} מ\"מ</b> / 30 דק' | <b>{st.mm_60m:.1f} מ\"מ</b> / 60 דק'"
+        )
+
+    # Soil state description
+    soil_details: list[str] = []
+    if evaluation.soil_moisture_0_to_7cm is not None:
+        moisture_pct = evaluation.soil_moisture_0_to_7cm * 100.0
+        soil_details.append(f"לחות קרקע {moisture_pct:.0f}%")
+    soil_details.append(f"48 שע' קודמות: {evaluation.antecedent_48h_mm:.1f} מ\"מ")
+    soil_detail_str = f" ({', '.join(soil_details)})"
+    lines.append(f"🌱 <b>מצב קרקע:</b> {evaluation.soil_state.value}{soil_detail_str}")
+
+    # ETA window in local Israel clock time
+    if evaluation.eta_earliest and evaluation.eta_latest:
+        eta_str = (
+            f"{evaluation.eta_earliest.strftime('%H:%M')} – "
+            f"{evaluation.eta_latest.strftime('%H:%M')}"
+        )
+        lines.append(f"⏱️ <b>חלון הגעה משוער לגשר (שעון ישראל):</b> <b>{eta_str}</b>")
+
+    lines.append("")
+    lines.append(SAFETY_DISCLAIMER_HE)
+
+    text = "\n".join(lines)
+    if len(text) > TELEGRAM_CAPTION_LIMIT:
+        # Preserve header and safety disclaimer while trimming middle if ever needed
+        allowed = TELEGRAM_CAPTION_LIMIT - len(SAFETY_DISCLAIMER_HE) - 10
+        body = text[:allowed].rsplit("\n", 1)[0]
+        text = f"{body}\n\n{SAFETY_DISCLAIMER_HE}"
+    return text
+
+
+def format_admin_verification_prompt(
+    evaluation: FloodEvaluation,
+    *,
+    channel_message_id: Optional[int] = None,
+) -> str:
+    """Format private Admin HITL prompt asking for field confirmation or false-alarm tagging."""
+    stream_name = html.escape(evaluation.stream_name_he)
+    obs_point = html.escape(evaluation.observation_point_name)
+    lines = [
+        f"🛠️ <b>אימות אדמין — {stream_name}</b>",
+        f"התראת גל ראשון נשלחה לערוץ ({obs_point}).",
+        (
+            f"🌧️ שיא גשם: <b>{evaluation.peak_mm_30m:.1f} מ\"מ</b> / 30 דק' | "
+            f"<b>{evaluation.peak_mm_60m:.1f} מ\"מ</b> / 60 דק'"
+        ),
+        f"🌱 קרקע: {evaluation.soil_state.value}",
+    ]
+    if evaluation.eta_earliest and evaluation.eta_latest:
+        lines.append(
+            f"⏱️ ETA: {evaluation.eta_earliest.strftime('%H:%M')} – {evaluation.eta_latest.strftime('%H:%M')}"
+        )
+    if channel_message_id is not None:
+        lines.append(f"🔗 מזהה הודעה בערוץ: <code>{channel_message_id}</code>")
+    lines.append("\nאנא אשר אם התקבל דיווח שטח על זרימה פעילה או סמן כהתרעת שווא:")
+    return "\n".join(lines)
+
+
+def format_confirmed_flood_update(
+    stream_name_he: str,
+    *,
+    source: ConfirmationSource,
+    flow_m3s: Optional[float] = None,
+    level_jump_cm: Optional[float] = None,
+    station_name_he: Optional[str] = None,
+) -> str:
+    """Format public channel Hebrew message for a confirmed active flood."""
+    nahal_label = html.escape(_stream_name_with_nahal(stream_name_he))
+
+    if source == ConfirmationSource.ADMIN_HITL:
+        lines = [
+            f"🚨 <b>עדכון שטח: השיטפון ב{nahal_label} אומת! זרימה פעילה בערוץ.</b>",
+            "",
+            SAFETY_DISCLAIMER_HE,
+        ]
+        return "\n".join(lines)
+
+    # Hydrometric gauge or mock-flow auto-confirmation
+    lines = [
+        f"🚨 <b>שיטפון מאומת — {nahal_label}! זרימה פעילה נמדדה בערוץ.</b>",
+    ]
+    if station_name_he:
+        lines.append(f"📡 <b>תחנה הידרומטרית (רשות המים):</b> {html.escape(station_name_he)}")
+    if flow_m3s is not None:
+        lines.append(f"💧 <b>ספיקה נמדדת:</b> <b>{flow_m3s:.2f} מ\"ק/שנייה</b> (m³/s)")
+    if level_jump_cm is not None:
+        lines.append(f"📈 <b>עליית מפלס:</b> <b>+{level_jump_cm:.1f} ס\"מ</b>")
+    if source == ConfirmationSource.MOCK_FLOW:
+        lines.append("🧪 <i>(מצב סימולציה — mock-flow)</i>")
+    lines.append("")
+    lines.append(SAFETY_DISCLAIMER_HE)
+    return "\n".join(lines)
+
+
+class TelegramNotifier:
+    """Broadcasts Hebrew flash flood alerts, confirmed flood updates, and Admin HITL prompts."""
+
+    def __init__(
+        self,
+        bot_token: Optional[str] = None,
+        channel_id: Optional[str] = None,
+        *,
+        admin_chat_id: Optional[str] = None,
+        api_base: str = TELEGRAM_API_BASE,
+        timeout: float = 20.0,
+        max_retries: int = 3,
+        http_client: Optional[httpx.Client] = None,
+    ) -> None:
+        self.bot_token = bot_token
+        self.channel_id = channel_id
+        self.admin_chat_id = admin_chat_id
+        self.api_base = api_base.rstrip("/")
+        self.max_retries = max_retries
+        self._owns_client = http_client is None
+        self._client = http_client or build_http_client(timeout=timeout)
+
+    def close(self) -> None:
+        if self._owns_client:
+            self._client.close()
+
+    def __enter__(self) -> "TelegramNotifier":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    def send_alert(
+        self,
+        evaluation: FloodEvaluation,
+        *,
+        radar_png: Optional[bytes] = None,
+        dry_run: bool = False,
+        output_dir: Path = Path("output"),
+    ) -> DeliveryResult:
+        """Format and deliver a First Wave watch alert (or save locally in --dry-run mode)."""
+        message_text = format_hebrew_alert(evaluation)
+
+        if dry_run:
+            saved_path: Optional[Path] = None
+            if radar_png:
+                output_dir.mkdir(parents=True, exist_ok=True)
+                stamp = evaluation.evaluated_at.strftime("%Y%m%d_%H%M%S")
+                saved_path = output_dir / f"radar_{evaluation.stream_id}_{stamp}.png"
+                saved_path.write_bytes(radar_png)
+            return DeliveryResult(
+                delivered=True,
+                method="dry_run",
+                message_text=message_text,
+                saved_radar_path=saved_path,
+            )
+
+        if not self.bot_token or not self.channel_id:
+            err = "BOT_TOKEN and TELEGRAM_CHANNEL_ID must be set to broadcast live alerts."
+            logger.error(err)
+            return DeliveryResult(
+                delivered=False,
+                method="failed",
+                message_text=message_text,
+                error=err,
+            )
+
+        if radar_png:
+            ok, msg_id, photo_err = self._send_photo(message_text, radar_png)
+            if ok:
+                return DeliveryResult(
+                    delivered=True,
+                    method="sendPhoto",
+                    message_text=message_text,
+                    message_id=msg_id,
+                )
+            logger.warning(
+                "Telegram sendPhoto failed (%s); falling back to sendMessage.", photo_err
+            )
+
+        ok, msg_id, msg_err = self._send_message(self.channel_id, message_text)
+        if ok:
+            return DeliveryResult(
+                delivered=True,
+                method="sendMessage",
+                message_text=message_text,
+                message_id=msg_id,
+            )
+
+        return DeliveryResult(
+            delivered=False,
+            method="failed",
+            message_text=message_text,
+            error=msg_err,
+        )
+
+    def send_admin_verification_prompt(
+        self,
+        evaluation: FloodEvaluation,
+        *,
+        channel_message_id: Optional[int] = None,
+        dry_run: bool = False,
+    ) -> Optional[DeliveryResult]:
+        """Send private inline-button verification prompt to ADMIN_CHAT_ID."""
+        if not self.admin_chat_id and not dry_run:
+            logger.debug("ADMIN_CHAT_ID not configured; skipping Admin HITL prompt.")
+            return None
+
+        message_text = format_admin_verification_prompt(
+            evaluation,
+            channel_message_id=channel_message_id,
+        )
+        reply_markup = build_admin_inline_keyboard(evaluation.stream_id)
+
+        if dry_run:
+            return DeliveryResult(
+                delivered=True,
+                method="dry_run",
+                message_text=message_text,
+            )
+
+        if not self.bot_token or not self.admin_chat_id:
+            return DeliveryResult(
+                delivered=False,
+                method="failed",
+                message_text=message_text,
+                error="BOT_TOKEN and ADMIN_CHAT_ID must be set for Admin HITL prompt.",
+            )
+
+        ok, msg_id, err = self._send_message(
+            self.admin_chat_id,
+            message_text,
+            reply_markup=reply_markup,
+        )
+        if ok:
+            return DeliveryResult(
+                delivered=True,
+                method="sendMessage",
+                message_text=message_text,
+                message_id=msg_id,
+            )
+        return DeliveryResult(
+            delivered=False,
+            method="failed",
+            message_text=message_text,
+            error=err,
+        )
+
+    def send_confirmed_flood_update(
+        self,
+        stream_name_he: str,
+        *,
+        source: ConfirmationSource,
+        flow_m3s: Optional[float] = None,
+        level_jump_cm: Optional[float] = None,
+        station_name_he: Optional[str] = None,
+        reply_to_message_id: Optional[int] = None,
+        dry_run: bool = False,
+    ) -> DeliveryResult:
+        """Broadcast a 'Confirmed Active Flood' update to the public Telegram channel."""
+        message_text = format_confirmed_flood_update(
+            stream_name_he,
+            source=source,
+            flow_m3s=flow_m3s,
+            level_jump_cm=level_jump_cm,
+            station_name_he=station_name_he,
+        )
+
+        if dry_run:
+            return DeliveryResult(
+                delivered=True,
+                method="dry_run",
+                message_text=message_text,
+            )
+
+        if not self.bot_token or not self.channel_id:
+            err = "BOT_TOKEN and TELEGRAM_CHANNEL_ID must be set to broadcast confirmed floods."
+            logger.error(err)
+            return DeliveryResult(
+                delivered=False,
+                method="failed",
+                message_text=message_text,
+                error=err,
+            )
+
+        ok, msg_id, err = self._send_message(
+            self.channel_id,
+            message_text,
+            reply_to_message_id=reply_to_message_id,
+        )
+        if ok:
+            return DeliveryResult(
+                delivered=True,
+                method="sendMessage",
+                message_text=message_text,
+                message_id=msg_id,
+            )
+        return DeliveryResult(
+            delivered=False,
+            method="failed",
+            message_text=message_text,
+            error=err,
+        )
+
+    def get_updates(
+        self,
+        *,
+        offset: Optional[int] = None,
+        timeout_seconds: int = 0,
+    ) -> list[dict[str, Any]]:
+        """Poll Telegram getUpdates for pending Admin callback_query events."""
+        if not self.bot_token:
+            return []
+
+        url = f"{self.api_base}/bot{self.bot_token}/getUpdates"
+        params: dict[str, Any] = {
+            "timeout": max(0, timeout_seconds),
+            "allowed_updates": '["callback_query"]',
+        }
+        if offset is not None:
+            params["offset"] = offset
+
+        try:
+            response = request_with_retry(
+                self._client,
+                "GET",
+                url,
+                params=params,
+                max_retries=self.max_retries,
+            )
+            if response.status_code != 200:
+                logger.warning("Telegram getUpdates returned HTTP %s", response.status_code)
+                return []
+            body = response.json()
+            if not body.get("ok"):
+                logger.warning("Telegram getUpdates returned ok=false: %s", body.get("description"))
+                return []
+            result = body.get("result", [])
+            return result if isinstance(result, list) else []
+        except Exception as exc:
+            logger.warning("Telegram getUpdates failed: %s", exc)
+            return []
+
+    def answer_callback_query(
+        self,
+        callback_query_id: str,
+        *,
+        text: str = "",
+        show_alert: bool = False,
+    ) -> bool:
+        """Acknowledge an Admin inline keyboard button click in Telegram."""
+        if not self.bot_token:
+            return False
+
+        url = f"{self.api_base}/bot{self.bot_token}/answerCallbackQuery"
+        payload: dict[str, Any] = {
+            "callback_query_id": callback_query_id,
+            "show_alert": show_alert,
+        }
+        if text:
+            payload["text"] = text[:200]
+
+        try:
+            response = request_with_retry(
+                self._client,
+                "POST",
+                url,
+                json=payload,
+                max_retries=self.max_retries,
+            )
+            return response.status_code == 200 and bool(response.json().get("ok"))
+        except Exception as exc:
+            logger.warning("Telegram answerCallbackQuery failed: %s", exc)
+            return False
+
+    def clear_inline_keyboard(
+        self,
+        chat_id: str | int,
+        message_id: int,
+    ) -> bool:
+        """Remove inline keyboard buttons from a handled admin verification message."""
+        if not self.bot_token:
+            return False
+
+        url = f"{self.api_base}/bot{self.bot_token}/editMessageReplyMarkup"
+        payload: dict[str, Any] = {
+            "chat_id": chat_id,
+            "message_id": message_id,
+            "reply_markup": {"inline_keyboard": []},
+        }
+        try:
+            response = request_with_retry(
+                self._client,
+                "POST",
+                url,
+                json=payload,
+                max_retries=1,
+            )
+            return response.status_code == 200 and bool(response.json().get("ok"))
+        except Exception:
+            return False
+
+    def _send_photo(
+        self,
+        caption: str,
+        png_bytes: bytes,
+    ) -> tuple[bool, Optional[int], Optional[str]]:
+        url = f"{self.api_base}/bot{self.bot_token}/sendPhoto"
+        try:
+            response = request_with_retry(
+                self._client,
+                "POST",
+                url,
+                data={
+                    "chat_id": self.channel_id,
+                    "caption": caption,
+                    "parse_mode": "HTML",
+                },
+                files={"photo": ("radar.png", png_bytes, "image/png")},
+                max_retries=self.max_retries,
+            )
+            if response.status_code == 200:
+                body = response.json()
+                if body.get("ok"):
+                    return True, _extract_message_id(body), None
+                return False, None, str(body.get("description", "Telegram ok=false"))
+            return False, None, f"HTTP {response.status_code}: {response.text[:200]}"
+        except Exception as exc:
+            return False, None, str(exc)
+
+    def _send_message(
+        self,
+        chat_id: str | int,
+        text: str,
+        *,
+        reply_to_message_id: Optional[int] = None,
+        reply_markup: Optional[dict[str, Any]] = None,
+    ) -> tuple[bool, Optional[int], Optional[str]]:
+        url = f"{self.api_base}/bot{self.bot_token}/sendMessage"
+        payload: dict[str, Any] = {
+            "chat_id": chat_id,
+            "text": text,
+            "parse_mode": "HTML",
+            "disable_web_page_preview": True,
+        }
+        if reply_to_message_id is not None:
+            payload["reply_to_message_id"] = reply_to_message_id
+            payload["allow_sending_without_reply"] = True
+        if reply_markup is not None:
+            payload["reply_markup"] = reply_markup
+
+        try:
+            response = request_with_retry(
+                self._client,
+                "POST",
+                url,
+                json=payload,
+                max_retries=self.max_retries,
+            )
+            if response.status_code == 200:
+                body = response.json()
+                if body.get("ok"):
+                    return True, _extract_message_id(body), None
+                return False, None, str(body.get("description", "Telegram ok=false"))
+            return False, None, f"HTTP {response.status_code}: {response.text[:200]}"
+        except Exception as exc:
+            return False, None, str(exc)
+
+
+def _extract_message_id(body: dict[str, Any]) -> Optional[int]:
+    result = body.get("result")
+    if isinstance(result, dict) and result.get("message_id") is not None:
+        try:
+            return int(result["message_id"])
+        except (TypeError, ValueError):
+            return None
+    return None

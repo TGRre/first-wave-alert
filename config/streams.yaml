@@ -1,0 +1,101 @@
+# First Wave Alert - Watershed Registry
+# -------------------------------------
+# 100% config-driven stream definitions.
+# Add new desert streams here without modifying core Python code.
+#
+# IMS Envista Station IDs verified against live /v1/envista/stations:
+#   218 = MAALE ADUMMIM (31.7740, 35.2961) — squarely east of the watershed divide
+#   23  = JERUSALEM CENTRE (31.7806, 35.2217) — closest upper-watershed Jerusalem gauge
+#   506 = NABI MUSA (31.7621, 35.4109) — lower watershed / near observation point
+#   210 = METZOKE DRAGOT (31.5881, 35.3916) — Nahal Darga lower basin
+#   77  = ROSH ZURIM (31.6644, 35.1233) — Gush Etzion upper ridge
+
+streams:
+  - id: "nahal_og"
+    name_he: "נחל אוג"
+    observation_point_name: "גשר נחל אוג ליד נבי מוסא"
+    watershed_center:
+      lat: 31.7800
+      lon: 35.3000
+      radar_zoom: 11
+    observation_point_coords:
+      lat: 31.7855
+      lon: 35.4240
+    ims_rss_keywords:
+      - "מדבר יהודה"
+      - "ים המלח"
+      - "ירושלים"
+      - "Judean Desert"
+      - "Dead Sea"
+    stations:
+      - station_id: 218  # Verified IMS Envista ID: MAALE ADUMMIM (31.774, 35.2961)
+        name_he: "מעלה אדומים / מישור אדומים"
+        weight: 1.0
+        eta_minutes_min: 45
+        eta_minutes_max: 90
+      - station_id: 23   # Verified IMS Envista ID: JERUSALEM CENTRE (31.7806, 35.2217)
+        name_he: "ירושלים מרכז (אגן עליון)"
+        weight: 1.0
+        eta_minutes_min: 90
+        eta_minutes_max: 150
+    hydrometric_station:
+      station_id: null   # Nahal Og lacks a permanent Water Authority gauge; uses Admin HITL or --mock-flow
+      name_he: "נחל אוג — גשר נבי מוסא"
+      flow_threshold_m3s: 0.5
+      level_jump_cm: 15.0
+    thresholds:
+      dry_soil:
+        min_mm_30m: 8.0
+        min_mm_60m: 12.0
+      wet_soil:
+        min_mm_30m: 5.0
+        min_mm_60m: 8.0
+      soil_moisture_wet_threshold: 0.25   # m^3/m^3 (Open-Meteo soil_moisture_0_to_7cm)
+      soil_saturation_48h_mm: 10.0        # Fallback / OR rule using IMS 48h antecedent rain (excluding current 1h)
+    cooldown_minutes: 180
+
+# ---------------------------------------------------------------------------
+# TEMPLATE: Uncomment to add another desert stream.
+# Example: Nahal Darga (נחל דרגה) - Southern Judean Desert / Gush Etzion watershed
+# ---------------------------------------------------------------------------
+#  - id: "nahal_darga"
+#    name_he: "נחל דרגה"
+#    observation_point_name: "מצוקי דרגות / כביש 90 גשר נחל דרגה"
+#    watershed_center:
+#      lat: 31.6100
+#      lon: 35.3100
+#      radar_zoom: 11
+#    observation_point_coords:
+#      lat: 31.5920
+#      lon: 35.4110
+#    ims_rss_keywords:
+#      - "מדבר יהודה"
+#      - "ים המלח"
+#      - "Judean Desert"
+#      - "Dead Sea"
+#    stations:
+#      - station_id: 210  # Verified IMS Envista ID: METZOKE DRAGOT (31.5881, 35.3916)
+#        name_he: "מצוקי דרגות"
+#        weight: 1.0
+#        eta_minutes_min: 30
+#        eta_minutes_max: 60
+#      - station_id: 77   # Verified IMS Envista ID: ROSH ZURIM (31.6644, 35.1233)
+#        name_he: "ראש צורים / גוש עציון"
+#        weight: 0.9
+#        eta_minutes_min: 75
+#        eta_minutes_max: 140
+#    hydrometric_station:
+#      station_id: "21150"  # Replace with verified HydroSite station ID if available
+#      name_he: "נחל דרגה — תחנה הידרומטרית"
+#      flow_threshold_m3s: 0.5
+#      level_jump_cm: 15.0
+#    thresholds:
+#      dry_soil:
+#        min_mm_30m: 10.0
+#        min_mm_60m: 15.0
+#      wet_soil:
+#        min_mm_30m: 6.0
+#        min_mm_60m: 10.0
+#      soil_moisture_wet_threshold: 0.25
+#      soil_saturation_48h_mm: 12.0
+#    cooldown_minutes: 180

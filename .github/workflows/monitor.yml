@@ -1,0 +1,111 @@
+name: First Wave Alert Monitor
+
+on:
+  schedule:
+    # Run every 10 minutes (UTC)
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (print alert preview without posting to Telegram)"
+        required: false
+        type: boolean
+        default: false
+      reset_state:
+        description: "Reset stored state machine / cooldown before running"
+        required: false
+        type: boolean
+        default: false
+      mock:
+        description: "Optional mock rain scenario (leave empty for live IMS data)"
+        required: false
+        type: choice
+        default: ""
+        options:
+          - ""
+          - "dry_spike"
+          - "wet_spike"
+          - "slow_drizzle_no_alert"
+          - "escalation"
+      mock_flow:
+        description: "Optional mock hydrometric flow in m^3/s (e.g. 3.2; leave empty for live)"
+        required: false
+        type: string
+        default: ""
+
+# Never overlap two monitoring runs on the same state database
+concurrency:
+  group: first-wave-monitor
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: "requirements.txt"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Restore stream state & events log
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/state.db
+            data/events_log.csv
+          key: first-wave-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            first-wave-state-
+
+      - name: Run First Wave Alert monitoring cycle
+        env:
+          IMS_API_TOKEN: ${{ secrets.IMS_API_TOKEN }}
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+          ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
+          APP_TIMEZONE: Asia/Jerusalem
+          STATE_DB_PATH: data/state.db
+          EVENTS_LOG_PATH: data/events_log.csv
+          LOG_LEVEL: INFO
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_RESET_STATE: ${{ inputs.reset_state }}
+          INPUT_MOCK: ${{ inputs.mock }}
+          INPUT_MOCK_FLOW: ${{ inputs.mock_flow }}
+        run: |
+          mkdir -p data output
+          args=()
+          if [ "${INPUT_DRY_RUN}" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          if [ "${INPUT_RESET_STATE}" = "true" ]; then
+            args+=(--reset-state)
+          fi
+          if [ -n "${INPUT_MOCK}" ]; then
+            args+=(--mock "${INPUT_MOCK}")
+          fi
+          if [ -n "${INPUT_MOCK_FLOW}" ]; then
+            args+=(--mock-flow "${INPUT_MOCK_FLOW}")
+          fi
+          python main.py "${args[@]}"
+
+      - name: Save updated stream state & events log
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            data/state.db
+            data/events_log.csv
+          key: first-wave-state-${{ github.run_id }}-${{ github.run_attempt }}

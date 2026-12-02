@@ -1,0 +1,536 @@
+"""SQLite stream lifecycle state machine, cooldown tracking, and metadata store."""
+
+from __future__ import annotations
+
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Iterator, Optional
+
+from src.models import (
+    ConfirmationSource,
+    CooldownDecision,
+    FloodEvaluation,
+    StreamState,
+    StreamStateRecord,
+)
+
+# Columns added in Phase 2 when migrating an existing Phase 1 SQLite database
+_PHASE2_MIGRATION_COLUMNS: tuple[tuple[str, str], ...] = (
+    ("state", "TEXT NOT NULL DEFAULT 'IDLE'"),
+    ("alert_sent_at", "TEXT"),
+    ("peak_intensity_mm", "REAL NOT NULL DEFAULT 0.0"),
+    ("channel_message_id", "INTEGER"),
+    ("admin_message_id", "INTEGER"),
+    ("confirmed_at", "TEXT"),
+    ("confirmation_source", "TEXT"),
+    ("confirmed_flow_m3s", "REAL"),
+    ("updated_at", "TEXT"),
+)
+
+
+class StateManager:
+    """Tracks per-stream lifecycle state (IDLE -> WATCH_ALERT_SENT -> CONFIRMED_FLOOD) in SQLite."""
+
+    def __init__(self, db_path: str | Path = Path("data/state.db")) -> None:
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._init_schema()
+
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
+        conn = sqlite3.connect(self.db_path)
+        conn.row_factory = sqlite3.Row
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
+
+    def _init_schema(self) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS stream_alerts (
+                    stream_id TEXT PRIMARY KEY,
+                    state TEXT NOT NULL DEFAULT 'IDLE',
+                    last_alert_at TEXT,
+                    alert_sent_at TEXT,
+                    peak_intensity_mm REAL NOT NULL DEFAULT 0.0,
+                    peak_mm_30m REAL NOT NULL DEFAULT 0.0,
+                    peak_mm_60m REAL NOT NULL DEFAULT 0.0,
+                    severity TEXT NOT NULL DEFAULT 'unknown',
+                    channel_message_id INTEGER,
+                    admin_message_id INTEGER,
+                    confirmed_at TEXT,
+                    confirmation_source TEXT,
+                    confirmed_flow_m3s REAL,
+                    alert_count INTEGER NOT NULL DEFAULT 0,
+                    updated_at TEXT
+                )
+                """
+            )
+            # Migrate existing Phase 1 DBs transparently
+            existing_cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(stream_alerts)").fetchall()
+            }
+            for col_name, col_ddl in _PHASE2_MIGRATION_COLUMNS:
+                if col_name not in existing_cols:
+                    conn.execute(
+                        f"ALTER TABLE stream_alerts ADD COLUMN {col_name} {col_ddl}"
+                    )
+            # Backfill legacy rows where last_alert_at exists but state is default IDLE
+            conn.execute(
+                """
+                UPDATE stream_alerts
+                SET
+                    alert_sent_at = COALESCE(alert_sent_at, last_alert_at),
+                    peak_intensity_mm = CASE
+                        WHEN peak_intensity_mm = 0.0 AND peak_mm_30m > 0.0 THEN peak_mm_30m
+                        ELSE peak_intensity_mm
+                    END,
+                    state = CASE
+                        WHEN state = 'IDLE' AND last_alert_at IS NOT NULL THEN 'WATCH_ALERT_SENT'
+                        ELSE state
+                    END
+                WHERE last_alert_at IS NOT NULL
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS alert_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    stream_id TEXT NOT NULL,
+                    sent_at TEXT NOT NULL,
+                    peak_mm_30m REAL NOT NULL,
+                    peak_mm_60m REAL NOT NULL,
+                    severity TEXT NOT NULL,
+                    is_escalation INTEGER NOT NULL DEFAULT 0,
+                    event_type TEXT NOT NULL DEFAULT 'WATCH_ALERT_SENT',
+                    channel_message_id INTEGER
+                )
+                """
+            )
+            history_cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(alert_history)").fetchall()
+            }
+            if "event_type" not in history_cols:
+                conn.execute(
+                    "ALTER TABLE alert_history ADD COLUMN event_type TEXT NOT NULL DEFAULT 'WATCH_ALERT_SENT'"
+                )
+            if "channel_message_id" not in history_cols:
+                conn.execute(
+                    "ALTER TABLE alert_history ADD COLUMN channel_message_id INTEGER"
+                )
+
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS bot_meta (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                )
+                """
+            )
+
+    def get_last_alert(self, stream_id: str) -> Optional[dict[str, object]]:
+        """Return the raw stream_alerts row as a dict, or None if absent."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM stream_alerts WHERE stream_id = ?",
+                (stream_id,),
+            ).fetchone()
+        return dict(row) if row is not None else None
+
+    def get_stream_state(self, stream_id: str) -> StreamStateRecord:
+        """Return the typed StreamStateRecord for a stream (defaults to IDLE if absent)."""
+        row = self.get_last_alert(stream_id)
+        if row is None:
+            return StreamStateRecord(stream_id=stream_id, state=StreamState.IDLE)
+        return _row_to_state_record(row)
+
+    def check_cooldown(
+        self,
+        stream_id: str,
+        *,
+        cooldown_minutes: int,
+        current_peak_mm_30m: float,
+        current_peak_mm_60m: float,
+        flow_active: bool = False,
+        now: Optional[datetime] = None,
+    ) -> CooldownDecision:
+        """Evaluate whether a triggered stream may send a watch alert or is suppressed.
+
+        Lifecycle rules:
+          - IDLE: allowed immediately (`first_alert` / `idle`).
+          - CONFIRMED_FLOOD: NEVER re-triggers WATCH_ALERT_SENT while flow is active or
+            until cooldown expires (even if rainfall spikes). Once cooldown expires AND
+            flow subsides (`flow_active=False`), a new watch alert is allowed.
+          - WATCH_ALERT_SENT: suppressed during cooldown unless rainfall intensity at least
+            doubles (>= 2.0x on 30m or 60m peak -> Escalation Override).
+        """
+        ref_now = _ensure_utc(now or datetime.now(timezone.utc))
+        record = self.get_stream_state(stream_id)
+
+        if record.state == StreamState.IDLE:
+            return CooldownDecision(
+                should_send=True,
+                is_escalation=False,
+                reason="first_alert",
+            )
+
+        if record.state == StreamState.CONFIRMED_FLOOD:
+            if flow_active:
+                return CooldownDecision(
+                    should_send=False,
+                    is_escalation=False,
+                    reason="confirmed_flood_flow_active",
+                    minutes_remaining=float(cooldown_minutes),
+                )
+
+            anchor = _latest_timestamp(record.confirmed_at, record.alert_sent_at)
+            if anchor is not None:
+                elapsed_minutes = (ref_now - anchor).total_seconds() / 60.0
+                if elapsed_minutes < cooldown_minutes:
+                    return CooldownDecision(
+                        should_send=False,
+                        is_escalation=False,
+                        reason="confirmed_flood_cooldown_active",
+                        minutes_remaining=round(max(0.0, cooldown_minutes - elapsed_minutes), 1),
+                    )
+            return CooldownDecision(
+                should_send=True,
+                is_escalation=False,
+                reason="cooldown_expired",
+            )
+
+        # WATCH_ALERT_SENT state
+        last_at = record.alert_sent_at
+        if last_at is None:
+            return CooldownDecision(
+                should_send=True,
+                is_escalation=False,
+                reason="first_alert",
+            )
+
+        elapsed_minutes = (ref_now - last_at).total_seconds() / 60.0
+        if elapsed_minutes >= cooldown_minutes:
+            return CooldownDecision(
+                should_send=True,
+                is_escalation=False,
+                reason="cooldown_expired",
+            )
+
+        remaining = max(0.0, cooldown_minutes - elapsed_minutes)
+        prev_30m = record.peak_mm_30m
+        prev_60m = record.peak_mm_60m
+
+        doubled_30m = prev_30m > 0 and current_peak_mm_30m >= (2.0 * prev_30m)
+        doubled_60m = prev_60m > 0 and current_peak_mm_60m >= (2.0 * prev_60m)
+
+        if doubled_30m or doubled_60m:
+            return CooldownDecision(
+                should_send=True,
+                is_escalation=True,
+                reason="escalation_intensity_doubled",
+                minutes_remaining=round(remaining, 1),
+            )
+
+        return CooldownDecision(
+            should_send=False,
+            is_escalation=False,
+            reason="cooldown_active",
+            minutes_remaining=round(remaining, 1),
+        )
+
+    def record_alert(
+        self,
+        evaluation: FloodEvaluation,
+        *,
+        sent_at: Optional[datetime] = None,
+        channel_message_id: Optional[int] = None,
+        admin_message_id: Optional[int] = None,
+    ) -> StreamStateRecord:
+        """Transition stream to WATCH_ALERT_SENT and persist alert details."""
+        ts = _ensure_utc(sent_at or datetime.now(timezone.utc)).isoformat()
+        severity_val = evaluation.severity.value if evaluation.severity else "unknown"
+        peak_intensity = round(max(evaluation.peak_mm_30m, evaluation.peak_mm_60m), 2)
+
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO stream_alerts (
+                    stream_id, state, last_alert_at, alert_sent_at,
+                    peak_intensity_mm, peak_mm_30m, peak_mm_60m, severity,
+                    channel_message_id, admin_message_id,
+                    confirmed_at, confirmation_source, confirmed_flow_m3s,
+                    alert_count, updated_at
+                ) VALUES (?, 'WATCH_ALERT_SENT', ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, 1, ?)
+                ON CONFLICT(stream_id) DO UPDATE SET
+                    state = 'WATCH_ALERT_SENT',
+                    last_alert_at = excluded.last_alert_at,
+                    alert_sent_at = excluded.alert_sent_at,
+                    peak_intensity_mm = excluded.peak_intensity_mm,
+                    peak_mm_30m = excluded.peak_mm_30m,
+                    peak_mm_60m = excluded.peak_mm_60m,
+                    severity = excluded.severity,
+                    channel_message_id = COALESCE(excluded.channel_message_id, stream_alerts.channel_message_id),
+                    admin_message_id = COALESCE(excluded.admin_message_id, stream_alerts.admin_message_id),
+                    confirmed_at = NULL,
+                    confirmation_source = NULL,
+                    confirmed_flow_m3s = NULL,
+                    alert_count = stream_alerts.alert_count + 1,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    evaluation.stream_id,
+                    ts,
+                    ts,
+                    peak_intensity,
+                    evaluation.peak_mm_30m,
+                    evaluation.peak_mm_60m,
+                    severity_val,
+                    channel_message_id,
+                    admin_message_id,
+                    ts,
+                ),
+            )
+            conn.execute(
+                """
+                INSERT INTO alert_history (
+                    stream_id, sent_at, peak_mm_30m, peak_mm_60m, severity,
+                    is_escalation, event_type, channel_message_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    evaluation.stream_id,
+                    ts,
+                    evaluation.peak_mm_30m,
+                    evaluation.peak_mm_60m,
+                    severity_val,
+                    1 if evaluation.is_escalation else 0,
+                    StreamState.WATCH_ALERT_SENT.value,
+                    channel_message_id,
+                ),
+            )
+
+        return self.get_stream_state(evaluation.stream_id)
+
+    def update_admin_message_id(self, stream_id: str, admin_message_id: int) -> None:
+        """Attach the private Telegram admin verification prompt message ID."""
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE stream_alerts SET admin_message_id = ? WHERE stream_id = ?",
+                (admin_message_id, stream_id),
+            )
+
+    def transition_to_confirmed(
+        self,
+        stream_id: str,
+        *,
+        source: ConfirmationSource,
+        confirmed_at: Optional[datetime] = None,
+        flow_m3s: Optional[float] = None,
+        channel_message_id: Optional[int] = None,
+    ) -> StreamStateRecord:
+        """Transition stream (from IDLE or WATCH_ALERT_SENT) to CONFIRMED_FLOOD."""
+        ts = _ensure_utc(confirmed_at or datetime.now(timezone.utc)).isoformat()
+        existing = self.get_stream_state(stream_id)
+
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO stream_alerts (
+                    stream_id, state, last_alert_at, alert_sent_at,
+                    peak_intensity_mm, peak_mm_30m, peak_mm_60m, severity,
+                    channel_message_id, confirmed_at, confirmation_source,
+                    confirmed_flow_m3s, alert_count, updated_at
+                ) VALUES (?, 'CONFIRMED_FLOOD', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+                ON CONFLICT(stream_id) DO UPDATE SET
+                    state = 'CONFIRMED_FLOOD',
+                    confirmed_at = excluded.confirmed_at,
+                    confirmation_source = excluded.confirmation_source,
+                    confirmed_flow_m3s = COALESCE(excluded.confirmed_flow_m3s, stream_alerts.confirmed_flow_m3s),
+                    channel_message_id = COALESCE(stream_alerts.channel_message_id, excluded.channel_message_id),
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    stream_id,
+                    existing.alert_sent_at.isoformat() if existing.alert_sent_at else ts,
+                    existing.alert_sent_at.isoformat() if existing.alert_sent_at else None,
+                    existing.peak_intensity_mm,
+                    existing.peak_mm_30m,
+                    existing.peak_mm_60m,
+                    existing.severity or "confirmed",
+                    channel_message_id,
+                    ts,
+                    source.value,
+                    flow_m3s,
+                    ts,
+                ),
+            )
+            conn.execute(
+                """
+                INSERT INTO alert_history (
+                    stream_id, sent_at, peak_mm_30m, peak_mm_60m, severity,
+                    is_escalation, event_type, channel_message_id
+                ) VALUES (?, ?, ?, ?, ?, 0, ?, ?)
+                """,
+                (
+                    stream_id,
+                    ts,
+                    existing.peak_mm_30m,
+                    existing.peak_mm_60m,
+                    source.value,
+                    StreamState.CONFIRMED_FLOOD.value,
+                    existing.channel_message_id or channel_message_id,
+                ),
+            )
+
+        return self.get_stream_state(stream_id)
+
+    def transition_to_idle(
+        self,
+        stream_id: str,
+        *,
+        updated_at: Optional[datetime] = None,
+    ) -> StreamStateRecord:
+        """Transition an existing stream back to IDLE."""
+        ts = _ensure_utc(updated_at or datetime.now(timezone.utc)).isoformat()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                UPDATE stream_alerts
+                SET
+                    state = 'IDLE',
+                    confirmed_at = NULL,
+                    confirmation_source = NULL,
+                    confirmed_flow_m3s = NULL,
+                    updated_at = ?
+                WHERE stream_id = ?
+                """,
+                (ts, stream_id),
+            )
+        return self.get_stream_state(stream_id)
+
+    def maybe_subside_to_idle(
+        self,
+        stream_id: str,
+        *,
+        cooldown_minutes: int,
+        flow_active: bool = False,
+        now: Optional[datetime] = None,
+    ) -> bool:
+        """Automatically transition stream back to IDLE if cooldown expired and flow subsided."""
+        record = self.get_stream_state(stream_id)
+        if record.state == StreamState.IDLE:
+            return False
+        if flow_active:
+            return False
+
+        ref_now = _ensure_utc(now or datetime.now(timezone.utc))
+        anchor = _latest_timestamp(record.confirmed_at, record.alert_sent_at)
+        if anchor is None:
+            self.transition_to_idle(stream_id, updated_at=ref_now)
+            return True
+
+        elapsed_minutes = (ref_now - anchor).total_seconds() / 60.0
+        if elapsed_minutes >= cooldown_minutes:
+            self.transition_to_idle(stream_id, updated_at=ref_now)
+            return True
+        return False
+
+    def get_meta(self, key: str) -> Optional[str]:
+        """Read a persisted key-value metadata item (e.g., Telegram last_update_id)."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT value FROM bot_meta WHERE key = ?",
+                (key,),
+            ).fetchone()
+        return str(row["value"]) if row is not None else None
+
+    def set_meta(self, key: str, value: str) -> None:
+        """Persist a key-value metadata item."""
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO bot_meta (key, value) VALUES (?, ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                """,
+                (key, value),
+            )
+
+    def reset(self, stream_id: Optional[str] = None) -> None:
+        """Clear saved alert state for a specific stream or all streams."""
+        with self._connect() as conn:
+            if stream_id:
+                conn.execute("DELETE FROM stream_alerts WHERE stream_id = ?", (stream_id,))
+            else:
+                conn.execute("DELETE FROM stream_alerts")
+
+
+def _row_to_state_record(row: dict[str, object]) -> StreamStateRecord:
+    raw_state = str(row.get("state") or StreamState.IDLE.value)
+    try:
+        state = StreamState(raw_state)
+    except ValueError:
+        state = StreamState.IDLE
+
+    raw_alert_at = row.get("alert_sent_at") or row.get("last_alert_at")
+    return StreamStateRecord(
+        stream_id=str(row["stream_id"]),
+        state=state,
+        alert_sent_at=_parse_iso_opt(raw_alert_at),
+        confirmed_at=_parse_iso_opt(row.get("confirmed_at")),
+        peak_intensity_mm=float(row.get("peak_intensity_mm") or 0.0),
+        peak_mm_30m=float(row.get("peak_mm_30m") or 0.0),
+        peak_mm_60m=float(row.get("peak_mm_60m") or 0.0),
+        severity=str(row["severity"]) if row.get("severity") is not None else None,
+        channel_message_id=(
+            int(row["channel_message_id"])
+            if row.get("channel_message_id") is not None
+            else None
+        ),
+        admin_message_id=(
+            int(row["admin_message_id"])
+            if row.get("admin_message_id") is not None
+            else None
+        ),
+        confirmation_source=(
+            str(row["confirmation_source"])
+            if row.get("confirmation_source") is not None
+            else None
+        ),
+        confirmed_flow_m3s=(
+            float(row["confirmed_flow_m3s"])
+            if row.get("confirmed_flow_m3s") is not None
+            else None
+        ),
+        alert_count=int(row.get("alert_count") or 0),
+        updated_at=_parse_iso_opt(row.get("updated_at")),
+    )
+
+
+def _parse_iso_opt(value: object) -> Optional[datetime]:
+    if not value:
+        return None
+    try:
+        return _ensure_utc(datetime.fromisoformat(str(value)))
+    except ValueError:
+        return None
+
+
+def _latest_timestamp(a: Optional[datetime], b: Optional[datetime]) -> Optional[datetime]:
+    if a is None:
+        return b
+    if b is None:
+        return a
+    return max(a, b)
+
+
+def _ensure_utc(dt: datetime) -> datetime:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)

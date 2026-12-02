@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Secrets & local state
+.env
+data/state.db
+data/events_log.csv
+data/cache/
+output/
+*.db
+*.sqlite3

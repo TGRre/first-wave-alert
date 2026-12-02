@@ -626,18 +626,24 @@ class TelegramNotifier:
         resolved_username = (bot_username or "").lstrip("@") or (
             None if dry_run else self.get_bot_username()
         )
-        reply_markup: Optional[dict[str, Any]] = None
+        keyboard_rows: list[list[dict[str, str]]] = [
+            [
+                {
+                    "text": "💧 צפה בזרימה חיה (רשות המים)",
+                    "url": "https://hydro.water.gov.il/",
+                }
+            ]
+        ]
         if resolved_username:
-            reply_markup = {
-                "inline_keyboard": [
-                    [
-                        {
-                            "text": "🔍 פירוט תחנות ושאילתות אצל הבוט",
-                            "url": f"https://t.me/{resolved_username}?start=status",
-                        }
-                    ]
+            keyboard_rows.append(
+                [
+                    {
+                        "text": "🔍 פירוט תחנות ושאילתות אצל הבוט",
+                        "url": f"https://t.me/{resolved_username}?start=status",
+                    }
                 ]
-            }
+            )
+        reply_markup: Optional[dict[str, Any]] = {"inline_keyboard": keyboard_rows}
 
         if dry_run:
             return DeliveryResult(

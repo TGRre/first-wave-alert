@@ -56,8 +56,8 @@ streams:
         eta_minutes_min: 90
         eta_minutes_max: 150
     hydrometric_station:
-      station_id: null
-      name_he: "נחל אוג — גשר נבי מוסא"
+      station_id: null  # No active Israel Water Authority gauge on Nahal Og (130 active stations catalog)
+      name_he: "אין תחנה הידרומטרית פעילה בנחל אוג"
       flow_threshold_m3s: 0.5
       level_jump_cm: 15.0
     thresholds:
@@ -110,8 +110,8 @@ streams:
         eta_minutes_min: 45
         eta_minutes_max: 120
     hydrometric_station:
-      station_id: null
-      name_he: "נחל סער — מפל סער"
+      station_id: "30124"  # Official active Water Authority gauge (data.gov.il hydro_station)
+      name_he: "סער - מסעדה"
       flow_threshold_m3s: 1.5
       level_jump_cm: 20.0
     thresholds:
@@ -158,8 +158,8 @@ streams:
         eta_minutes_min: 60
         eta_minutes_max: 120
     hydrometric_station:
-      station_id: null
-      name_he: "נחל קנה — כביש 5066"
+      station_id: "17110"  # Official active Water Authority gauge (data.gov.il hydro_station)
+      name_he: "קנה - ירחיב"
       flow_threshold_m3s: 1.0
       level_jump_cm: 20.0
     thresholds:
@@ -211,8 +211,8 @@ streams:
         eta_minutes_min: 75
         eta_minutes_max: 135
     hydrometric_station:
-      station_id: null
-      name_he: "נחל צין — עין עבדת"
+      station_id: "55109"  # Official active Water Authority gauge 0.1 km above Ein Avdat waterfall
+      name_he: "צין - במעלה מפל עין עבדת"
       flow_threshold_m3s: 0.5
       level_jump_cm: 15.0
     thresholds:

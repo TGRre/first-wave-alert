@@ -122,6 +122,12 @@ class FirstWaveRunner:
             now=ref_now,
         )
         rss_warning = self.ims_rss_client.check_flood_warning(stream.ims_rss_keywords)
+        hydrometric_reading: Optional[HydrometricReading] = None
+        if self.water_authority_client is not None:
+            hydrometric_reading = self.water_authority_client.fetch_station_reading(
+                stream.hydrometric_station,
+                now=ref_now,
+            )
         evaluation = evaluate_stream(
             stream,
             station_samples,
@@ -130,7 +136,10 @@ class FirstWaveRunner:
             now=ref_now,
             tz_name=self.settings.timezone,
         )
-        self.state_manager.save_snapshot(evaluation)
+        self.state_manager.save_snapshot(
+            evaluation,
+            hydrometric_reading=hydrometric_reading,
+        )
         return self.state_manager.get_snapshot(stream.id)
 
     def run_once(
@@ -341,7 +350,10 @@ class FirstWaveRunner:
             now=ref_now,
             tz_name=self.settings.timezone,
         )
-        self.state_manager.save_snapshot(evaluation)
+        self.state_manager.save_snapshot(
+            evaluation,
+            hydrometric_reading=hydrometric_reading,
+        )
 
         logger.info(
             "Stream %s -> alert=%s | soil=%s (%s) | peak_30m=%.1fmm | peak_60m=%.1fmm | rss=%s | flow_active=%s",

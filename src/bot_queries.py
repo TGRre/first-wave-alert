@@ -105,6 +105,59 @@ def _status_badge(
     return "🟢 שקט / במעקב"
 
 
+def _format_flow_line(
+    stream: StreamConfig,
+    state_record: StreamStateRecord,
+    snapshot: Optional[StreamSnapshot],
+    *,
+    compact: bool = False,
+) -> str:
+    """Format the current stream flow / hydrometric gauge line in Hebrew."""
+    gauge = stream.hydrometric_station
+    station_tag = ""
+    if gauge is not None and gauge.station_id:
+        station_tag = f" ({html.escape(gauge.name_he)}, #{html.escape(gauge.station_id)})"
+
+    # 1. Live measured reading available (from Water Authority feed or --mock-flow)
+    if snapshot is not None and (
+        snapshot.flow_m3s is not None or snapshot.water_level_cm is not None
+    ):
+        parts: list[str] = []
+        if snapshot.flow_m3s is not None:
+            parts.append(f'<b>{snapshot.flow_m3s:.2f} מ"ק/שנייה</b>')
+        if snapshot.water_level_cm is not None:
+            parts.append(f'מפלס <b>{snapshot.water_level_cm:.0f} ס"מ</b>')
+        threshold = gauge.flow_threshold_m3s if gauge is not None else 0.5
+        active_tag = (
+            " — 🌊 זרימה פעילה!"
+            if snapshot.flow_m3s is not None and snapshot.flow_m3s >= threshold
+            else ""
+        )
+        prefix = "  💧 " if compact else "💧 "
+        return f"{prefix}<b>זרימה בנחל{station_tag}:</b> {' | '.join(parts)}{active_tag}"
+
+    # 2. Confirmed active flood (from Admin HITL confirmation or recorded flow)
+    if state_record.state == StreamState.CONFIRMED_FLOOD:
+        prefix = "  💧 " if compact else "💧 "
+        if state_record.confirmed_flow_m3s is not None:
+            return (
+                f"{prefix}<b>זרימה מאומתת{station_tag}:</b> "
+                f'<b>{state_record.confirmed_flow_m3s:.2f} מ"ק/שנייה</b>'
+            )
+        return f"{prefix}<b>זרימה בנחל{station_tag}:</b> <b>זרימה פעילה אומתה בדיווח שטח!</b>"
+
+    # 3. Official active Water Authority station ID configured (no live public API feed yet)
+    prefix = "  💧 " if compact else "💧 "
+    if gauge is not None and gauge.station_id:
+        return (
+            f"{prefix}<b>זרימה (תחנה {html.escape(gauge.station_id)} — {html.escape(gauge.name_he)}):</b> "
+            "<i>לצפייה חיה לחץ על כפתור רשות המים למטה</i>"
+        )
+
+    # 4. No active Water Authority measuring station on this stream (e.g., Nahal Og)
+    return f"{prefix}<b>זרימה:</b> <i>אין תחנת מדידה פעילה בנחל זה</i>"
+
+
 def format_places_menu_text(streams: list[StreamConfig]) -> str:
     """Format the welcome / place-picker prompt in Hebrew."""
     return (
@@ -138,8 +191,7 @@ def format_stream_status_card(
     if stream.geology_he:
         lines.append(f"🪨 <b>מסלע ונגר:</b> {html.escape(stream.geology_he)}")
 
-    if state_record.state == StreamState.CONFIRMED_FLOOD and state_record.confirmed_flow_m3s is not None:
-        lines.append(f"💧 <b>ספיקה מאומתת:</b> <b>{state_record.confirmed_flow_m3s:.2f} מ\"ק/שנייה</b>")
+    lines.append(_format_flow_line(stream, state_record, snapshot, compact=False))
 
     if snapshot is None:
         lines.append("")
@@ -275,6 +327,7 @@ def format_channel_dashboard(
                 lines.append(f"  ⏱️ חלון הגעה משוער: <b>{e1} – {e2}</b>")
         else:
             lines.append("  ⏳ ממתין למדידה ראשונה...")
+        lines.append(_format_flow_line(stream, rec, snap, compact=True))
 
     lines.append("")
     lines.append(f"🕒 <b>עודכן (שעון ישראל):</b> {stamp}")

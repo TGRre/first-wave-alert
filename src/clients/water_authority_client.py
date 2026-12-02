@@ -107,6 +107,12 @@ class WaterAuthorityClient:
                     url,
                     max_retries=self.max_retries,
                 )
+                if response.status_code == 403:
+                    logger.info(
+                        "Water Authority host blocked automated poll for station %s (HTTP 403); skipping fallback endpoints.",
+                        station_id,
+                    )
+                    break
                 if response.status_code != 200:
                     logger.debug(
                         "Water Authority endpoint %s returned HTTP %s",

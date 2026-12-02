@@ -193,6 +193,10 @@ class StreamSnapshot:
     eta_earliest: Optional[datetime] = None
     eta_latest: Optional[datetime] = None
     stations_summary: tuple[dict[str, object], ...] = ()
+    flow_m3s: Optional[float] = None
+    water_level_cm: Optional[float] = None
+    flow_measured_at: Optional[datetime] = None
+    flow_station_name_he: Optional[str] = None
 
 
 @dataclass(frozen=True)

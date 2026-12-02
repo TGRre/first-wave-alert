@@ -288,7 +288,13 @@ def test_live_pinned_channel_dashboard_posts_once_then_edits_silently(tmp_path: 
         pin_calls = [b for p, b in calls if p.endswith("/pinChatMessage")]
         assert len(send_calls) == 1
         assert send_calls[0]["disable_notification"] is True
-        assert "FirstWave11Bot?start=status" in json.dumps(send_calls[0]["reply_markup"])
+        markup_json = json.dumps(send_calls[0]["reply_markup"])
+        assert "https://hydro.water.gov.il/" in markup_json
+        assert "FirstWave11Bot?start=status" in markup_json
+        assert "30124" in send_calls[0]["text"]
+        assert "17110" in send_calls[0]["text"]
+        assert "55109" in send_calls[0]["text"]
+        assert "אין תחנת מדידה פעילה" in send_calls[0]["text"]
         assert len(pin_calls) == 1
         assert pin_calls[0]["message_id"] == 777
         assert pin_calls[0]["disable_notification"] is True
@@ -302,3 +308,59 @@ def test_live_pinned_channel_dashboard_posts_once_then_edits_silently(tmp_path: 
         edit_calls = [b for p, b in calls if p.endswith("/editMessageText")]
         assert len(edit_calls) == 1
         assert edit_calls[0]["message_id"] == 777
+
+
+def test_dashboard_renders_live_hydrometric_flow_and_403_short_circuits(tmp_path: Path) -> None:
+    """Live hydrometric flow/level persists in snapshots & renders in dashboard; 403 short-circuits."""
+    from src.bot_queries import format_channel_dashboard
+    from src.clients.water_authority_client import WaterAuthorityClient
+    from src.models import HydrometricReading
+
+    registry = load_streams_config(Path("config/streams.yaml"))
+    by_id = {s.id: s for s in registry.streams}
+    assert by_id["nahal_og"].hydrometric_station.station_id is None  # type: ignore[union-attr]
+    assert by_id["nahal_saar"].hydrometric_station.station_id == "30124"  # type: ignore[union-attr]
+    assert by_id["nahal_kana"].hydrometric_station.station_id == "17110"  # type: ignore[union-attr]
+    assert by_id["nahal_zin_ein_avdat"].hydrometric_station.station_id == "55109"  # type: ignore[union-attr]
+
+    # 1. Verify WaterAuthorityClient short-circuits on CloudFront HTTP 403 after 1 request
+    request_count = 0
+
+    def _403_handler(req: httpx.Request) -> httpx.Response:
+        nonlocal request_count
+        request_count += 1
+        return httpx.Response(403, text="Request blocked by CloudFront")
+
+    with httpx.Client(transport=httpx.MockTransport(_403_handler)) as http_403:
+        wa = WaterAuthorityClient(http_client=http_403, max_retries=2)
+        assert wa.fetch_station_reading(by_id["nahal_zin_ein_avdat"].hydrometric_station) is None
+        assert request_count == 1
+
+    # 2. Verify live HydrometricReading persists in snapshot & renders in dashboard
+    state = StateManager(tmp_path / "state.db")
+    now = datetime(2025, 11, 20, 12, 0, tzinfo=timezone.utc)
+    zin = by_id["nahal_zin_ein_avdat"]
+    ev = evaluate_stream(zin, {st.station_id: [] for st in zin.stations}, now=now)
+    reading = HydrometricReading(
+        station_id="55109",
+        station_name_he="צין - במעלה מפל עין עבדת",
+        timestamp=now,
+        flow_m3s=3.45,
+        water_level_cm=82.0,
+    )
+    state.save_snapshot(ev, hydrometric_reading=reading)
+    snap = state.get_snapshot("nahal_zin_ein_avdat")
+    assert snap is not None
+    assert snap.flow_m3s == pytest.approx(3.45)
+    assert snap.water_level_cm == pytest.approx(82.0)
+
+    board = format_channel_dashboard(
+        registry.streams,
+        {s.id: state.get_stream_state(s.id) for s in registry.streams},
+        state.get_all_snapshots(),
+        updated_at=now,
+    )
+    assert '3.45 מ"ק/שנייה' in board
+    assert '82 ס"מ' in board
+    assert "זרימה פעילה!" in board
+

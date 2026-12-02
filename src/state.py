@@ -13,6 +13,7 @@ from src.models import (
     ConfirmationSource,
     CooldownDecision,
     FloodEvaluation,
+    HydrometricReading,
     SoilState,
     SoilStateSource,
     StreamSnapshot,
@@ -156,10 +157,28 @@ class StateManager:
                     rss_title TEXT,
                     eta_earliest TEXT,
                     eta_latest TEXT,
-                    stations_json TEXT NOT NULL DEFAULT '[]'
+                    stations_json TEXT NOT NULL DEFAULT '[]',
+                    flow_m3s REAL,
+                    water_level_cm REAL,
+                    flow_measured_at TEXT,
+                    flow_station_name_he TEXT
                 )
                 """
             )
+            snapshot_cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(stream_snapshots)").fetchall()
+            }
+            for col_name, col_ddl in (
+                ("flow_m3s", "REAL"),
+                ("water_level_cm", "REAL"),
+                ("flow_measured_at", "TEXT"),
+                ("flow_station_name_he", "TEXT"),
+            ):
+                if col_name not in snapshot_cols:
+                    conn.execute(
+                        f"ALTER TABLE stream_snapshots ADD COLUMN {col_name} {col_ddl}"
+                    )
 
     def get_last_alert(self, stream_id: str) -> Optional[dict[str, object]]:
         """Return the raw stream_alerts row as a dict, or None if absent."""
@@ -488,7 +507,12 @@ class StateManager:
                 (key, value),
             )
 
-    def save_snapshot(self, evaluation: FloodEvaluation) -> None:
+    def save_snapshot(
+        self,
+        evaluation: FloodEvaluation,
+        *,
+        hydrometric_reading: Optional[HydrometricReading] = None,
+    ) -> None:
         """Persist the latest hydrological evaluation snapshot for interactive bot queries."""
         stations_payload = [
             {
@@ -501,6 +525,18 @@ class StateManager:
             }
             for m in evaluation.station_metrics
         ]
+        flow_m3s = hydrometric_reading.flow_m3s if hydrometric_reading is not None else None
+        water_level_cm = (
+            hydrometric_reading.water_level_cm if hydrometric_reading is not None else None
+        )
+        flow_measured_at = (
+            hydrometric_reading.timestamp.isoformat()
+            if hydrometric_reading is not None
+            else None
+        )
+        flow_station_name_he = (
+            hydrometric_reading.station_name_he if hydrometric_reading is not None else None
+        )
         with self._connect() as conn:
             conn.execute(
                 """
@@ -508,8 +544,9 @@ class StateManager:
                     stream_id, evaluated_at, should_alert, soil_state, soil_state_source,
                     soil_moisture, antecedent_48h_mm, peak_mm_30m, peak_mm_60m,
                     active_min_mm_30m, active_min_mm_60m, rss_active, rss_title,
-                    eta_earliest, eta_latest, stations_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    eta_earliest, eta_latest, stations_json,
+                    flow_m3s, water_level_cm, flow_measured_at, flow_station_name_he
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(stream_id) DO UPDATE SET
                     evaluated_at = excluded.evaluated_at,
                     should_alert = excluded.should_alert,
@@ -525,7 +562,11 @@ class StateManager:
                     rss_title = excluded.rss_title,
                     eta_earliest = excluded.eta_earliest,
                     eta_latest = excluded.eta_latest,
-                    stations_json = excluded.stations_json
+                    stations_json = excluded.stations_json,
+                    flow_m3s = excluded.flow_m3s,
+                    water_level_cm = excluded.water_level_cm,
+                    flow_measured_at = excluded.flow_measured_at,
+                    flow_station_name_he = excluded.flow_station_name_he
                 """,
                 (
                     evaluation.stream_id,
@@ -544,6 +585,10 @@ class StateManager:
                     evaluation.eta_earliest.isoformat() if evaluation.eta_earliest else None,
                     evaluation.eta_latest.isoformat() if evaluation.eta_latest else None,
                     json.dumps(stations_payload, ensure_ascii=False),
+                    flow_m3s,
+                    water_level_cm,
+                    flow_measured_at,
+                    flow_station_name_he,
                 ),
             )
 
@@ -660,6 +705,16 @@ def _row_to_snapshot(row: dict[str, object]) -> Optional[StreamSnapshot]:
         eta_earliest=_parse_iso_opt(row.get("eta_earliest")),
         eta_latest=_parse_iso_opt(row.get("eta_latest")),
         stations_summary=stations_summary,
+        flow_m3s=(
+            float(row["flow_m3s"]) if row.get("flow_m3s") is not None else None
+        ),
+        water_level_cm=(
+            float(row["water_level_cm"]) if row.get("water_level_cm") is not None else None
+        ),
+        flow_measured_at=_parse_iso_opt(row.get("flow_measured_at")),
+        flow_station_name_he=(
+            str(row["flow_station_name_he"]) if row.get("flow_station_name_he") else None
+        ),
     )
 
 

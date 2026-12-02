@@ -84,6 +84,75 @@ class OpenMeteoClient:
             )
             return None
 
+    def fetch_soil_moisture_batch(
+        self,
+        coords: list[tuple[float, float]],
+        *,
+        now: Optional[datetime] = None,
+        chunk_size: int = 35,
+    ) -> dict[tuple[float, float], Optional[SoilMoistureData]]:
+        """Fetch latest hourly soil moisture for many coordinates in batched HTTP requests.
+
+        Open-Meteo natively supports comma-separated latitude/longitude arrays, letting 90+
+        watersheds resolve in 2-3 fast requests instead of 90+ sequential calls.
+        """
+        ref_now = _ensure_utc(now or datetime.now(timezone.utc))
+        unique_coords: list[tuple[float, float]] = []
+        seen: set[tuple[float, float]] = set()
+        for lat, lon in coords:
+            key = (round(lat, 4), round(lon, 4))
+            if key not in seen:
+                seen.add(key)
+                unique_coords.append(key)
+
+        results: dict[tuple[float, float], Optional[SoilMoistureData]] = {
+            k: None for k in unique_coords
+        }
+        if not unique_coords:
+            return results
+
+        step = max(1, chunk_size)
+        for i in range(0, len(unique_coords), step):
+            chunk = unique_coords[i : i + step]
+            if len(chunk) == 1:
+                lat, lon = chunk[0]
+                results[(lat, lon)] = self.fetch_soil_moisture(lat, lon, now=ref_now)
+                continue
+
+            params = {
+                "latitude": ",".join(f"{lat:.4f}" for lat, _ in chunk),
+                "longitude": ",".join(f"{lon:.4f}" for _, lon in chunk),
+                "hourly": "soil_moisture_0_to_7cm,soil_moisture_7_to_28cm",
+                "timezone": "UTC",
+                "past_days": 1,
+                "forecast_days": 1,
+            }
+            try:
+                response = request_with_retry(
+                    self._client,
+                    "GET",
+                    self.base_url,
+                    params=params,
+                    max_retries=self.max_retries,
+                )
+                response.raise_for_status()
+                payload = response.json()
+                if isinstance(payload, list):
+                    for key, item in zip(chunk, payload):
+                        if isinstance(item, dict):
+                            results[key] = parse_open_meteo_soil_moisture(item, now=ref_now)
+                elif isinstance(payload, dict) and len(chunk) == 1:
+                    results[chunk[0]] = parse_open_meteo_soil_moisture(payload, now=ref_now)
+            except Exception as exc:
+                logger.warning(
+                    "Open-Meteo batched soil moisture lookup failed for chunk of %d coords: %s. "
+                    "Engine will fall back to 48h IMS antecedent rain rule.",
+                    len(chunk),
+                    exc,
+                )
+
+        return results
+
     def fetch_historical_soil_moisture_payload(
         self,
         lat: float,

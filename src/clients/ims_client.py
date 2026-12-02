@@ -99,6 +99,7 @@ class IMSClient:
         *,
         now: Optional[datetime] = None,
         station_index: int = 0,
+        channel_id: Optional[int] = None,
     ) -> list[RainSample]:
         """Fetch last 48 hours of 10-minute Rain readings for a given IMS station."""
         ref_now = _ensure_utc(now or datetime.now(timezone.utc))
@@ -114,7 +115,11 @@ class IMSClient:
         from_date = (local_now - timedelta(days=2)).strftime("%Y/%m/%d")
         to_date = (local_now + timedelta(days=1)).strftime("%Y/%m/%d")
 
-        url = f"{self.base_url}/stations/{station_id}/data"
+        url = (
+            f"{self.base_url}/stations/{station_id}/data/{channel_id}"
+            if channel_id is not None
+            else f"{self.base_url}/stations/{station_id}/data"
+        )
         params = {"from": from_date, "to": to_date}
 
         try:

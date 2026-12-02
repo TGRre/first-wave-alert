@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Optional
@@ -115,6 +116,7 @@ class FirstWaveRunner:
                 station.station_id,
                 now=ref_now,
                 station_index=idx,
+                channel_id=station.rain_channel_id,
             )
         soil_moisture = self.open_meteo_client.fetch_soil_moisture(
             stream.watershed_center.lat,
@@ -186,6 +188,52 @@ class FirstWaveRunner:
             if not streams:
                 raise ValueError(f"Stream '{stream_id}' not found in registry.")
 
+        if self.water_authority_client is not None:
+            self.water_authority_client.reset_cycle_state()
+
+        # Pre-fetch unique IMS stations (parallel) & Open-Meteo soil moisture (batched)
+        # when evaluating multiple streams so 90+ watersheds finish in seconds with minimal API calls.
+        ims_cache: dict[int, list[RainSample]] = {}
+        soil_cache: dict[tuple[float, float], Optional[object]] = {}
+        if len(streams) > 1:
+            if self.ims_client.mock_scenario is None:
+                unique_ims: dict[int, Optional[int]] = {}
+                for s in streams:
+                    for st in s.stations:
+                        if st.station_id not in unique_ims:
+                            unique_ims[st.station_id] = st.rain_channel_id
+                logger.info(
+                    "Pre-fetching %d unique IMS stations for %d streams...",
+                    len(unique_ims),
+                    len(streams),
+                )
+                with ThreadPoolExecutor(max_workers=6) as pool:
+                    fut_map = {
+                        pool.submit(
+                            self.ims_client.fetch_station_rain_48h,
+                            sid,
+                            now=ref_now,
+                            channel_id=ch_id,
+                        ): sid
+                        for sid, ch_id in unique_ims.items()
+                    }
+                    for fut in as_completed(fut_map):
+                        sid = fut_map[fut]
+                        try:
+                            ims_cache[sid] = fut.result()
+                        except Exception as exc:
+                            logger.warning("Pre-fetch failed for IMS station %s: %s", sid, exc)
+                            ims_cache[sid] = []
+
+            coords = [
+                (s.watershed_center.lat, s.watershed_center.lon)
+                for s in streams
+            ]
+            soil_cache = self.open_meteo_client.fetch_soil_moisture_batch(
+                coords,
+                now=ref_now,
+            )
+
         outcomes: list[StreamRunOutcome] = []
         for stream in streams:
             outcome = self._process_stream(
@@ -193,6 +241,8 @@ class FirstWaveRunner:
                 ref_now=ref_now,
                 dry_run=dry_run,
                 include_radar=include_radar,
+                ims_cache=ims_cache,
+                soil_cache=soil_cache,
             )
             outcomes.append(outcome)
 
@@ -290,17 +340,23 @@ class FirstWaveRunner:
         ref_now: datetime,
         dry_run: bool,
         include_radar: bool,
+        ims_cache: Optional[dict[int, list[RainSample]]] = None,
+        soil_cache: Optional[dict[tuple[float, float], Optional[object]]] = None,
     ) -> StreamRunOutcome:
-        logger.info("Evaluating watershed: %s (%s)", stream.id, stream.name_he)
+        logger.debug("Evaluating watershed: %s (%s)", stream.id, stream.name_he)
 
-        # 1. Fetch IMS 10-min rainfall (48h) per station
+        # 1. Fetch IMS 10-min rainfall (48h) per station (using per-cycle deduplicated cache)
         station_samples: dict[int, list[RainSample]] = {}
         for idx, station in enumerate(stream.stations):
-            samples = self.ims_client.fetch_station_rain_48h(
-                station.station_id,
-                now=ref_now,
-                station_index=idx,
-            )
+            if ims_cache is not None and station.station_id in ims_cache:
+                samples = ims_cache[station.station_id]
+            else:
+                samples = self.ims_client.fetch_station_rain_48h(
+                    station.station_id,
+                    now=ref_now,
+                    station_index=idx,
+                    channel_id=station.rain_channel_id,
+                )
             station_samples[station.station_id] = samples
             logger.debug(
                 "Station %s (%s): fetched %d samples",
@@ -309,12 +365,19 @@ class FirstWaveRunner:
                 len(samples),
             )
 
-        # 2. Fetch Open-Meteo soil moisture (graceful None on error)
-        soil_moisture = self.open_meteo_client.fetch_soil_moisture(
-            stream.watershed_center.lat,
-            stream.watershed_center.lon,
-            now=ref_now,
+        # 2. Fetch Open-Meteo soil moisture (from batched cycle cache or direct lookup)
+        coord_key = (
+            round(stream.watershed_center.lat, 4),
+            round(stream.watershed_center.lon, 4),
         )
+        if soil_cache is not None and coord_key in soil_cache:
+            soil_moisture = soil_cache[coord_key]
+        else:
+            soil_moisture = self.open_meteo_client.fetch_soil_moisture(
+                stream.watershed_center.lat,
+                stream.watershed_center.lon,
+                now=ref_now,
+            )
 
         # 3. Check official IMS RSS warnings
         rss_warning = self.ims_rss_client.check_flood_warning(stream.ims_rss_keywords)

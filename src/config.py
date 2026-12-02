@@ -32,6 +32,7 @@ class StationConfig(BaseModel):
     weight: float = Field(default=1.0, gt=0.0)
     eta_minutes_min: int = Field(..., ge=5)
     eta_minutes_max: int = Field(..., ge=5)
+    rain_channel_id: Optional[int] = Field(default=None, gt=0)
 
     @model_validator(mode="after")
     def validate_eta_window(self) -> "StationConfig":
@@ -89,6 +90,8 @@ class StreamConfig(BaseModel):
     id: str = Field(..., min_length=1, pattern=r"^[a-z0-9_]+$")
     name_he: str = Field(..., min_length=1)
     region_he: str = Field(default="")
+    basin_he: str = Field(default="")
+    basin_area_km2: Optional[float] = Field(default=None, gt=0.0)
     observation_point_name: str = Field(..., min_length=1)
     access_he: str = Field(default="")
     geology_he: str = Field(default="")

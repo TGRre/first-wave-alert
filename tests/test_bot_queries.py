@@ -27,24 +27,24 @@ from src.state import StateManager
 from src.verifier import FloodVerifier
 
 
-def test_all_four_backtest_verified_streams_configured_with_metadata() -> None:
+def test_all_nationwide_streams_configured_with_metadata() -> None:
     registry = load_streams_config(Path("config/streams.yaml"))
     ids = [s.id for s in registry.streams]
-    expected_ids = [
-        "nahal_og",
-        "nahal_saar",
-        "nahal_kana",
-        "nahal_zin_ein_avdat",
-    ]
-    assert ids == expected_ids
+    assert len(registry.streams) >= 85
+    for core_id in ("nahal_og", "nahal_saar", "nahal_kana", "nahal_zin_ein_avdat", "nahal_arugot", "nahal_meshushim", "nahal_paran"):
+        assert core_id in ids
 
     for stream in registry.streams:
         assert stream.region_he, f"{stream.id} missing region_he"
+        assert stream.basin_he, f"{stream.id} missing basin_he"
         assert stream.access_he, f"{stream.id} missing access_he"
         assert stream.geology_he, f"{stream.id} missing geology_he"
         assert len(stream.stations) >= 2
         assert stream.observation_point_coords is not None
         assert len(stream.ims_rss_keywords) >= 2
+        assert stream.hydrometric_station is not None
+        if stream.id != "nahal_og":
+            assert stream.hydrometric_station.station_id, f"{stream.id} missing hydrometric station_id"
 
 
 def test_match_stream_from_hebrew_and_english_queries() -> None:
@@ -57,7 +57,11 @@ def test_match_stream_from_hebrew_and_english_queries() -> None:
     assert match_stream_from_query("יש שיטפון בנחל קנה?", streams).id == "nahal_kana"  # type: ignore[union-attr]
     assert match_stream_from_query("מפל סער", streams).id == "nahal_saar"  # type: ignore[union-attr]
     assert match_stream_from_query("/status נחל אוג", streams).id == "nahal_og"  # type: ignore[union-attr]
+    assert match_stream_from_query("מה המצב בנחל ערוגות?", streams).id == "nahal_arugot"  # type: ignore[union-attr]
+    assert match_stream_from_query("מה המצב בנחל דן?", streams).id == "nahal_dan"  # type: ignore[union-attr]
+    assert match_stream_from_query("55109", streams).id == "nahal_zin_ein_avdat"  # type: ignore[union-attr]
     assert parse_status_callback("status:nahal_kana") == "nahal_kana"
+    assert parse_status_callback("status:region:0") == "region:0"
     assert parse_status_callback("status:all") == "all"
     assert parse_status_callback("confirm:nahal_og") is None
 
@@ -134,7 +138,7 @@ def test_snapshot_persistence_and_public_bot_queries(tmp_path: Path) -> None:
         assert "עין מעריף" in detail_msg
         assert "קירטון" in detail_msg
 
-        # 3. Group chat user taps status:all -> gets nationwide overview of all 8 places
+        # 3. Group chat user taps status:all -> gets compact regional nationwide overview (<4096 chars)
         res_all = handler.process_update(
             {
                 "update_id": 12,
@@ -150,8 +154,28 @@ def test_snapshot_persistence_and_public_bot_queries(tmp_path: Path) -> None:
         assert res_all is not None and res_all.query_type == "all"
         summary_msg = sent_payloads[-1][1]["text"]
         assert sent_payloads[-1][1]["chat_id"] == "-100999888"
-        for stream in registry.streams:
-            assert stream.name_he in summary_msg
+        assert len(summary_msg) < 4096
+        assert "אגן" in detail_msg
+        assert "מדבר יהודה" in summary_msg
+        assert "גולן וחרמון" in summary_msg
+        assert "נגב והר הנגב" in summary_msg
+
+        # 4. User taps a region button status:region:0 -> gets regional stream list
+        res_reg = handler.process_update(
+            {
+                "update_id": 13,
+                "callback_query": {
+                    "id": "cb_public_3",
+                    "from": {"id": 555000},
+                    "message": {"message_id": 3, "chat": {"id": 555000}},
+                    "data": "status:region:0",
+                },
+            },
+            now=now,
+        )
+        assert res_reg is not None and res_reg.query_type == "region"
+        reg_msg = sent_payloads[-1][1]["text"]
+        assert "נחל אוג" in reg_msg
 
 
 def test_runner_answers_queued_public_queries_with_fresh_snapshots(tmp_path: Path) -> None:
@@ -288,13 +312,13 @@ def test_live_pinned_channel_dashboard_posts_once_then_edits_silently(tmp_path: 
         pin_calls = [b for p, b in calls if p.endswith("/pinChatMessage")]
         assert len(send_calls) == 1
         assert send_calls[0]["disable_notification"] is True
+        assert len(send_calls[0]["text"]) < 4096
         markup_json = json.dumps(send_calls[0]["reply_markup"])
         assert "https://hydro.water.gov.il/" in markup_json
         assert "FirstWave11Bot?start=status" in markup_json
-        assert "30124" in send_calls[0]["text"]
-        assert "17110" in send_calls[0]["text"]
-        assert "55109" in send_calls[0]["text"]
-        assert "אין תחנת מדידה פעילה" in send_calls[0]["text"]
+        assert "מדבר יהודה וים המלח" in send_calls[0]["text"]
+        assert "גולן וחרמון" in send_calls[0]["text"]
+        assert "ערבה ואילת" in send_calls[0]["text"]
         assert len(pin_calls) == 1
         assert pin_calls[0]["message_id"] == 777
         assert pin_calls[0]["disable_notification"] is True
@@ -334,7 +358,45 @@ def test_dashboard_renders_live_hydrometric_flow_and_403_short_circuits(tmp_path
     with httpx.Client(transport=httpx.MockTransport(_403_handler)) as http_403:
         wa = WaterAuthorityClient(http_client=http_403, max_retries=2)
         assert wa.fetch_station_reading(by_id["nahal_zin_ein_avdat"].hydrometric_station) is None
+        # Second station in same cycle must be skipped immediately by circuit breaker
+        assert wa.fetch_station_reading(by_id["nahal_saar"].hydrometric_station) is None
         assert request_count == 1
+
+    # 1b. Verify OpenMeteoClient batched lookup resolves multiple coords in 1 HTTP call
+    batch_calls = 0
+
+    def _om_batch_handler(req: httpx.Request) -> httpx.Response:
+        nonlocal batch_calls
+        batch_calls += 1
+        return httpx.Response(
+            200,
+            json=[
+                {
+                    "hourly": {
+                        "time": ["2025-11-20T12:00"],
+                        "soil_moisture_0_to_7cm": [0.18],
+                        "soil_moisture_7_to_28cm": [0.16],
+                    }
+                },
+                {
+                    "hourly": {
+                        "time": ["2025-11-20T12:00"],
+                        "soil_moisture_0_to_7cm": [0.31],
+                        "soil_moisture_7_to_28cm": [0.29],
+                    }
+                },
+            ],
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(_om_batch_handler)) as http_om:
+        om = OpenMeteoClient(http_client=http_om, max_retries=1)
+        res = om.fetch_soil_moisture_batch(
+            [(31.7748, 35.3589), (33.2602, 35.7390), (31.7748, 35.3589)],
+            now=datetime(2025, 11, 20, 12, 30, tzinfo=timezone.utc),
+        )
+        assert batch_calls == 1
+        assert res[(31.7748, 35.3589)].moisture_0_to_7cm == pytest.approx(0.18)  # type: ignore[union-attr]
+        assert res[(33.2602, 35.7390)].moisture_0_to_7cm == pytest.approx(0.31)  # type: ignore[union-attr]
 
     # 2. Verify live HydrometricReading persists in snapshot & renders in dashboard
     state = StateManager(tmp_path / "state.db")

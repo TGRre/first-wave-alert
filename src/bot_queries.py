@@ -42,24 +42,71 @@ class QueryActionResult:
     delivery: Optional[DeliveryResult] = None
 
 
-def build_places_menu_keyboard(streams: list[StreamConfig]) -> dict[str, Any]:
-    """Build inline keyboard with an 'All Places Summary' button + 2 buttons per row."""
-    rows: list[list[dict[str, str]]] = [
-        [{"text": f"📊 סיכום כל {len(streams)} המקומות", "callback_data": "status:all"}]
-    ]
-    current_row: list[dict[str, str]] = []
+TELEGRAM_TEXT_LIMIT = 4000
+
+
+def group_streams_by_region(
+    streams: list[StreamConfig],
+) -> list[tuple[str, list[StreamConfig]]]:
+    """Group streams by region_he while preserving their config order."""
+    grouped: dict[str, list[StreamConfig]] = {}
     for stream in streams:
-        label = (
-            f"🌊 {stream.name_he} ({stream.region_he})"
-            if stream.region_he
-            else f"🌊 {stream.name_he}"
+        key = (stream.region_he or "כללי").strip()
+        grouped.setdefault(key, []).append(stream)
+    return list(grouped.items())
+
+
+def build_places_menu_keyboard(streams: list[StreamConfig]) -> dict[str, Any]:
+    """Build inline keyboard: direct stream buttons (<=12) or regional picker (>12)."""
+    rows: list[list[dict[str, str]]] = [
+        [{"text": f"📊 סיכום ארצי ({len(streams)} נחלים)", "callback_data": "status:all"}]
+    ]
+    if len(streams) <= 12:
+        current_row: list[dict[str, str]] = []
+        for stream in streams:
+            label = (
+                f"🌊 {stream.name_he} ({stream.region_he})"
+                if stream.region_he
+                else f"🌊 {stream.name_he}"
+            )
+            current_row.append({"text": label, "callback_data": f"status:{stream.id}"})
+            if len(current_row) == 2:
+                rows.append(current_row)
+                current_row = []
+        if current_row:
+            rows.append(current_row)
+        return {"inline_keyboard": rows}
+
+    # Nationwide regional picker (2 regions per row; compact ASCII callback_data)
+    regions = group_streams_by_region(streams)
+    current_row = []
+    for idx, (region_name, region_streams) in enumerate(regions):
+        current_row.append(
+            {
+                "text": f"🗺️ {region_name} ({len(region_streams)})",
+                "callback_data": f"status:region:{idx}",
+            }
         )
-        current_row.append({"text": label, "callback_data": f"status:{stream.id}"})
         if len(current_row) == 2:
             rows.append(current_row)
             current_row = []
     if current_row:
         rows.append(current_row)
+    return {"inline_keyboard": rows}
+
+
+def build_region_streams_keyboard(streams: list[StreamConfig]) -> dict[str, Any]:
+    """Build inline keyboard listing all streams inside a single region (2 per row)."""
+    rows: list[list[dict[str, str]]] = []
+    current_row: list[dict[str, str]] = []
+    for stream in streams:
+        current_row.append({"text": f"🌊 {stream.name_he}", "callback_data": f"status:{stream.id}"})
+        if len(current_row) == 2:
+            rows.append(current_row)
+            current_row = []
+    if current_row:
+        rows.append(current_row)
+    rows.append([{"text": "🔙 חזרה לכל האזורים", "callback_data": "status:menu"}])
     return {"inline_keyboard": rows}
 
 
@@ -160,12 +207,55 @@ def _format_flow_line(
 
 def format_places_menu_text(streams: list[StreamConfig]) -> str:
     """Format the welcome / place-picker prompt in Hebrew."""
+    if len(streams) > 12:
+        return (
+            f"🌊 <b>התראת גל ראשון — מערכת ארצית ({len(streams)} נחלים ותחנות מדידה)</b>\n"
+            "בחר אזור מהכפתורים למטה כדי לבחור נחל ולראות אגן ניקוז, אופי אדמה ומסלע, "
+            "רמת לחות בקרקע, גשם חי ותחנת מדידה הידרומטרית:\n"
+            "<i>ניתן גם לכתוב ישירות שם כל נחל (למשל: נחל ערוגות, נחל משושים, נחל פארן) או /status &lt;שם&gt;.</i>"
+        )
     return (
-        f"🌊 <b>התראת גל ראשון — מוקדי צפייה בשיטפונות ({len(streams)} מקומות לרכב פרטי)</b>\n"
-        "בחר מקום מהכפתורים למטה כדי לראות מצב גשם חי, לחות קרקע, סף שיטפון, "
-        "מסלע וגישה בטוחה לרכב פרטי:\n"
+        f"🌊 <b>התראת גל ראשון — מוקדי צפייה בשיטפונות ({len(streams)} מקומות)</b>\n"
+        "בחר מקום מהכפתורים למטה כדי לראות מצב גשם חי, לחות קרקע, אגן ניקוז, "
+        "סף שיטפון, מסלע וגישה בטוחה:\n"
         "<i>ניתן גם לכתוב שם נחל או /status &lt;שם&gt;.</i>"
     )
+
+
+def format_region_menu_text(
+    region_name: str,
+    region_streams: list[StreamConfig],
+    states: dict[str, StreamStateRecord],
+    snapshots: dict[str, StreamSnapshot],
+) -> str:
+    """Format a compact status overview for all streams inside one region."""
+    lines: list[str] = [
+        f"🗺️ <b>{html.escape(region_name)} — {len(region_streams)} נחלים במעקב</b>",
+        "",
+    ]
+    for s in region_streams:
+        rec = states.get(s.id, StreamStateRecord(stream_id=s.id))
+        snap = snapshots.get(s.id)
+        badge = _status_badge(rec, snap)
+        st_id = (
+            f" (#{html.escape(s.hydrometric_station.station_id)})"
+            if s.hydrometric_station and s.hydrometric_station.station_id
+            else ""
+        )
+        if snap is not None:
+            moist_str = (
+                f" | לחות {snap.soil_moisture_0_to_7cm * 100:.0f}%"
+                if snap.soil_moisture_0_to_7cm is not None
+                else ""
+            )
+            lines.append(
+                f"• <b>{html.escape(s.name_he)}</b>{st_id}: {badge} "
+                f"({snap.peak_mm_30m:.1f} מ\"מ/30ד'{moist_str})"
+            )
+        else:
+            lines.append(f"• <b>{html.escape(s.name_he)}</b>{st_id}: {badge}")
+    lines.append("\nבחר נחל מהכפתורים למטה לפירוט מלא (אגן ניקוז, מסלע, לחות קרקע ותחנות):")
+    return "\n".join(lines)
 
 
 def format_stream_status_card(
@@ -183,13 +273,22 @@ def format_stream_status_card(
     lines: list[str] = [
         f"📍 <b>{html.escape(stream.name_he)}{title_region}</b>",
         f"📌 <b>סטטוס:</b> {badge}",
-        f"🔭 <b>נקודת תצפית:</b> {html.escape(stream.observation_point_name)}",
     ]
 
+    if stream.basin_he:
+        area_part = (
+            f" ({stream.basin_area_km2:.0f} קמ\"ר)"
+            if stream.basin_area_km2 is not None
+            else ""
+        )
+        lines.append(f"🗺️ <b>אגן ניקוז:</b> {html.escape(stream.basin_he)}{area_part}")
+
+    lines.append(f"🔭 <b>נקודת תצפית:</b> {html.escape(stream.observation_point_name)}")
+
     if stream.access_he:
-        lines.append(f"🚗 <b>גישה (רכב פרטי):</b> {html.escape(stream.access_he)}")
+        lines.append(f"🚗 <b>גישה:</b> {html.escape(stream.access_he)}")
     if stream.geology_he:
-        lines.append(f"🪨 <b>מסלע ונגר:</b> {html.escape(stream.geology_he)}")
+        lines.append(f"🪨 <b>אופי האדמה והמסלע:</b> {html.escape(stream.geology_he)}")
 
     lines.append(_format_flow_line(stream, state_record, snapshot, compact=False))
 
@@ -229,7 +328,7 @@ def format_stream_status_card(
         if snapshot.soil_moisture_0_to_7cm is not None:
             soil_parts.append(f"לחות {snapshot.soil_moisture_0_to_7cm * 100:.0f}%")
         soil_parts.append(f"48 שע': {snapshot.antecedent_48h_mm:.1f} מ\"מ")
-        lines.append(f"🌱 <b>מצב קרקע:</b> {snapshot.soil_state.value} ({', '.join(soil_parts)})")
+        lines.append(f"🌱 <b>רמת לחות ומצב קרקע:</b> {snapshot.soil_state.value} ({', '.join(soil_parts)})")
 
         if snapshot.rss_active:
             rss_title = html.escape((snapshot.rss_title or "אזהרה פעילה")[:100])
@@ -250,6 +349,132 @@ def format_stream_status_card(
     return "\n".join(lines)
 
 
+def _stream_priority(
+    stream: StreamConfig,
+    rec: StreamStateRecord,
+    snap: Optional[StreamSnapshot],
+) -> tuple[int, float]:
+    """Return (tier, intensity_ratio) so active/alerted/warming streams sort first."""
+    if rec.state == StreamState.CONFIRMED_FLOOD:
+        return (4, 99.0)
+    if snap is not None and snap.flow_m3s is not None:
+        thresh = (
+            stream.hydrometric_station.flow_threshold_m3s
+            if stream.hydrometric_station is not None
+            else 0.5
+        )
+        if snap.flow_m3s >= thresh:
+            return (4, snap.flow_m3s)
+    if rec.state == StreamState.WATCH_ALERT_SENT or (snap is not None and snap.should_alert):
+        return (3, snap.peak_mm_30m if snap else 1.0)
+    if snap is not None:
+        r30 = snap.peak_mm_30m / snap.active_min_mm_30m if snap.active_min_mm_30m > 0 else 0.0
+        r60 = snap.peak_mm_60m / snap.active_min_mm_60m if snap.active_min_mm_60m > 0 else 0.0
+        ratio = max(r30, r60)
+        if ratio >= 0.5:
+            return (2, ratio)
+        return (1 if snap.rss_active else 0, ratio)
+    return (0, 0.0)
+
+
+def _format_regional_rollup_lines(
+    streams: list[StreamConfig],
+    states: dict[str, StreamStateRecord],
+    snapshots: dict[str, StreamSnapshot],
+    *,
+    local_tz: ZoneInfo,
+    max_active_details: int = 6,
+) -> list[str]:
+    """Build compact active-streams spotlight + per-region summary (always < 4,096 chars)."""
+    lines: list[str] = []
+
+    # 1. Spotlight any stream that is CONFIRMED_FLOOD, WATCH_ALERT, active flow, or warming (>=50%)
+    ranked: list[tuple[tuple[int, float], StreamConfig, StreamStateRecord, Optional[StreamSnapshot]]] = []
+    for s in streams:
+        rec = states.get(s.id, StreamStateRecord(stream_id=s.id))
+        snap = snapshots.get(s.id)
+        prio = _stream_priority(s, rec, snap)
+        if prio[0] >= 2:
+            ranked.append((prio, s, rec, snap))
+    ranked.sort(key=lambda item: item[0], reverse=True)
+
+    if ranked:
+        lines.append(f"🔥 <b>מוקדים פעילים / מתחממים ({len(ranked)}):</b>")
+        for _, s, rec, snap in ranked[:max_active_details]:
+            badge = _status_badge(rec, snap)
+            region = f" ({html.escape(s.region_he)})" if s.region_he else ""
+            lines.append(f"<b>{html.escape(s.name_he)}</b>{region} — {badge}")
+            if snap is not None:
+                moist = (
+                    f" ({snap.soil_moisture_0_to_7cm * 100:.0f}%)"
+                    if snap.soil_moisture_0_to_7cm is not None
+                    else ""
+                )
+                rss_str = " | 🏛️ שמ\"ט" if snap.rss_active else ""
+                lines.append(
+                    f"  🌧️ 30ד': <b>{snap.peak_mm_30m:.1f}</b>/{snap.active_min_mm_30m:.1f} | "
+                    f"60ד': <b>{snap.peak_mm_60m:.1f}</b>/{snap.active_min_mm_60m:.1f} מ\"מ | "
+                    f"🌱 {snap.soil_state.value}{moist}{rss_str}"
+                )
+                if snap.eta_earliest and snap.eta_latest:
+                    e1 = snap.eta_earliest.astimezone(local_tz).strftime("%H:%M")
+                    e2 = snap.eta_latest.astimezone(local_tz).strftime("%H:%M")
+                    lines.append(f"  ⏱️ ETA: <b>{e1} – {e2}</b>")
+            lines.append(_format_flow_line(s, rec, snap, compact=True))
+        if len(ranked) > max_active_details:
+            lines.append(
+                f"<i>ועוד {len(ranked) - max_active_details} מוקדים פעילים — לבדיקה מלאה לחצו על הבוט למטה.</i>"
+            )
+    else:
+        lines.append(f"✅ <b>כל {len(streams)} הנחלים במעקב שקטים כרגע מתחת לסף שיטפון.</b>")
+
+    # 2. Compact 1-line rollup per region across all regions of Israel
+    lines.append("")
+    lines.append("🗺️ <b>סיכום ארצי לפי אזורים (גשם שיא | לחות קרקע | אזהרות):</b>")
+    for region_name, region_streams in group_streams_by_region(streams):
+        max_30 = 0.0
+        max_60 = 0.0
+        wet_cnt = 0
+        rss_cnt = 0
+        active_cnt = 0
+        moist_vals: list[float] = []
+        top_stream_name = ""
+
+        for s in region_streams:
+            rec = states.get(s.id, StreamStateRecord(stream_id=s.id))
+            snap = snapshots.get(s.id)
+            if _stream_priority(s, rec, snap)[0] >= 2:
+                active_cnt += 1
+            if snap is not None:
+                if snap.peak_mm_30m >= max_30:
+                    if snap.peak_mm_30m > max_30:
+                        top_stream_name = s.name_he
+                    max_30 = snap.peak_mm_30m
+                if snap.peak_mm_60m > max_60:
+                    max_60 = snap.peak_mm_60m
+                if snap.soil_state.value == "רוויה":
+                    wet_cnt += 1
+                if snap.rss_active:
+                    rss_cnt += 1
+                if snap.soil_moisture_0_to_7cm is not None:
+                    moist_vals.append(snap.soil_moisture_0_to_7cm * 100.0)
+
+        icon = "🔴" if active_cnt > 0 else ("🟠" if rss_cnt > 0 else "🟢")
+        moist_avg = (
+            f"לחות {sum(moist_vals) / len(moist_vals):.0f}%"
+            if moist_vals
+            else f"רוויה {wet_cnt}/{len(region_streams)}"
+        )
+        rss_tag = " | 🏛️ אזהרת שמ\"ט" if rss_cnt > 0 else ""
+        peak_note = f" ({html.escape(top_stream_name)})" if max_30 > 0 and top_stream_name else ""
+        lines.append(
+            f"{icon} <b>{html.escape(region_name)}</b> ({len(region_streams)}): "
+            f"שיא {max_30:.1f} מ\"מ/30ד'{peak_note} | 🌱 {moist_avg} ({wet_cnt}/{len(region_streams)} רוויים){rss_tag}"
+        )
+
+    return lines
+
+
 def format_all_places_summary(
     streams: list[StreamConfig],
     states: dict[str, StreamStateRecord],
@@ -260,35 +485,47 @@ def format_all_places_summary(
     """Format a compact nationwide overview card for all monitored streams."""
     local_tz = ZoneInfo(tz_name)
     lines: list[str] = [
-        f"📊 <b>תמונת מצב ארצית — {len(streams)} מוקדי צפייה בשיטפונות</b>",
+        f"📊 <b>תמונת מצב ארצית — {len(streams)} נחלים ותחנות מדידה</b>",
         "",
     ]
     latest_ts: Optional[datetime] = None
+    for snap in snapshots.values():
+        if latest_ts is None or snap.evaluated_at > latest_ts:
+            latest_ts = snap.evaluated_at
 
-    for stream in streams:
-        rec = states.get(stream.id, StreamStateRecord(stream_id=stream.id))
-        snap = snapshots.get(stream.id)
-        badge = _status_badge(rec, snap)
-        region_tag = f" [{html.escape(stream.region_he)}]" if stream.region_he else ""
-        if snap is not None:
-            if latest_ts is None or snap.evaluated_at > latest_ts:
-                latest_ts = snap.evaluated_at
-            rss_flag = " 🏛️" if snap.rss_active else ""
-            lines.append(
-                f"• <b>{html.escape(stream.name_he)}</b>{region_tag}: {badge}{rss_flag}\n"
-                f"   שיא: {snap.peak_mm_30m:.1f}/{snap.active_min_mm_30m:.0f} מ\"מ (30ד') | "
-                f"{snap.peak_mm_60m:.1f}/{snap.active_min_mm_60m:.0f} מ\"מ (60ד') | קרקע: {snap.soil_state.value}"
+    if len(streams) > 12:
+        lines.extend(
+            _format_regional_rollup_lines(
+                streams,
+                states,
+                snapshots,
+                local_tz=local_tz,
+                max_active_details=6,
             )
-        else:
-            lines.append(f"• <b>{html.escape(stream.name_he)}</b>{region_tag}: {badge}")
+        )
+    else:
+        for stream in streams:
+            rec = states.get(stream.id, StreamStateRecord(stream_id=stream.id))
+            snap = snapshots.get(stream.id)
+            badge = _status_badge(rec, snap)
+            region_tag = f" [{html.escape(stream.region_he)}]" if stream.region_he else ""
+            if snap is not None:
+                rss_flag = " 🏛️" if snap.rss_active else ""
+                lines.append(
+                    f"• <b>{html.escape(stream.name_he)}</b>{region_tag}: {badge}{rss_flag}\n"
+                    f"   שיא: {snap.peak_mm_30m:.1f}/{snap.active_min_mm_30m:.0f} מ\"מ (30ד') | "
+                    f"{snap.peak_mm_60m:.1f}/{snap.active_min_mm_60m:.0f} מ\"מ (60ד') | קרקע: {snap.soil_state.value}"
+                )
+            else:
+                lines.append(f"• <b>{html.escape(stream.name_he)}</b>{region_tag}: {badge}")
 
     if latest_ts is not None:
         lines.append("")
         lines.append(
             f"🕒 <i>עודכן לאחרונה (שעון ישראל): {latest_ts.astimezone(local_tz).strftime('%d/%m %H:%M')}</i>"
         )
-    lines.append("\nבחר מקום מהתפריט לפירוט מלא, תחנות ודרכי גישה.")
-    return "\n".join(lines)
+    lines.append("\nבחר אזור מהתפריט או כתוב שם נחל לפירוט אגן ניקוז, מסלע, לחות קרקע ותחנות.")
+    return _truncate_telegram_text("\n".join(lines))
 
 
 def format_channel_dashboard(
@@ -302,12 +539,35 @@ def format_channel_dashboard(
     """Format the live auto-updating pinned channel status board (edited silently every 10m)."""
     local_tz = ZoneInfo(tz_name)
     stamp = _ensure_utc(updated_at).astimezone(local_tz).strftime("%d/%m/%Y %H:%M")
-    lines: list[str] = [
-        f"📡 <b>לוח מצב חי — מוקדי שיטפונות לרכב פרטי ({len(streams)} מקומות)</b>",
+
+    if len(streams) > 8:
+        lines: list[str] = [
+            f"📡 <b>לוח מצב ארצי חי — {len(streams)} נחלים ותחנות מדידה בישראל</b>",
+            "<i>מתעדכן אוטומטית כל 10 דקות (גשם השמ\"ט, לחות קרקע, אגני ניקוז ואזהרות).</i>",
+            "",
+        ]
+        lines.extend(
+            _format_regional_rollup_lines(
+                streams,
+                states,
+                snapshots,
+                local_tz=local_tz,
+                max_active_details=6,
+            )
+        )
+        lines.append("")
+        lines.append(
+            "💬 <i>לפירוט אגן ניקוז, אופי האדמה, לחות קרקע ותחנת מדידה של כל נחל — לחצו על הבוט למטה.</i>"
+        )
+        lines.append(f"🕒 <b>עודכן (שעון ישראל):</b> {stamp}")
+        lines.append(SAFETY_DISCLAIMER_HE)
+        return _truncate_telegram_text("\n".join(lines))
+
+    lines = [
+        f"📡 <b>לוח מצב חי — מוקדי שיטפונות ({len(streams)} נחלים)</b>",
         "<i>הודעה זו מתעדכנת אוטומטית כל 10 דקות ללא התראות ספאם.</i>",
         "",
     ]
-
     for stream in streams:
         rec = states.get(stream.id, StreamStateRecord(stream_id=stream.id))
         snap = snapshots.get(stream.id)
@@ -316,10 +576,15 @@ def format_channel_dashboard(
         lines.append(f"<b>{html.escape(stream.name_he)}</b>{region} — {badge}")
         if snap is not None:
             rss_str = " | 🏛️ אזהרת השמ\"ט" if snap.rss_active else ""
+            moist = (
+                f", לחות {snap.soil_moisture_0_to_7cm * 100:.0f}%"
+                if snap.soil_moisture_0_to_7cm is not None
+                else ""
+            )
             lines.append(
                 f"  🌧️ 30ד': <b>{snap.peak_mm_30m:.1f}</b>/{snap.active_min_mm_30m:.1f} מ\"מ | "
                 f"60ד': <b>{snap.peak_mm_60m:.1f}</b>/{snap.active_min_mm_60m:.1f} מ\"מ | "
-                f"🌱 {snap.soil_state.value} (48ש': {snap.antecedent_48h_mm:.0f} מ\"מ){rss_str}"
+                f"🌱 {snap.soil_state.value}{moist} (48ש': {snap.antecedent_48h_mm:.0f} מ\"מ){rss_str}"
             )
             if snap.eta_earliest and snap.eta_latest:
                 e1 = snap.eta_earliest.astimezone(local_tz).strftime("%H:%M")
@@ -332,7 +597,15 @@ def format_channel_dashboard(
     lines.append("")
     lines.append(f"🕒 <b>עודכן (שעון ישראל):</b> {stamp}")
     lines.append(SAFETY_DISCLAIMER_HE)
-    return "\n".join(lines)
+    return _truncate_telegram_text("\n".join(lines))
+
+
+def _truncate_telegram_text(text: str, limit: int = TELEGRAM_TEXT_LIMIT) -> str:
+    if len(text) <= limit:
+        return text
+    allowed = limit - len(SAFETY_DISCLAIMER_HE) - 20
+    body = text[:allowed].rsplit("\n", 1)[0]
+    return f"{body}\n...\n\n{SAFETY_DISCLAIMER_HE}"
 
 
 def match_stream_from_query(
@@ -351,29 +624,51 @@ def match_stream_from_query(
         if not cleaned:
             return None
 
-    # 1. Exact stream ID or full Hebrew name match
+    # 1. Exact stream ID, station ID, or full Hebrew name match
     for stream in streams:
-        if cleaned == stream.id.lower() or cleaned == stream.name_he.lower():
+        st_id = (
+            stream.hydrometric_station.station_id.lower()
+            if stream.hydrometric_station and stream.hydrometric_station.station_id
+            else ""
+        )
+        if cleaned == stream.id.lower() or cleaned == stream.name_he.lower() or (st_id and cleaned == st_id):
             return stream
 
-    # 2. Substring match on stream ID, name_he, region_he, or observation_point_name
+    # 2a. Full stream name contained inside a longer sentence (e.g. "מה המצב בנחל דן?")
+    for stream in streams:
+        if stream.name_he.lower() in cleaned:
+            return stream
+
+    # 2b. Substring match on stream ID, name_he, or observation_point_name
     for stream in streams:
         haystacks = (
             stream.id.lower(),
             stream.name_he.lower(),
-            stream.region_he.lower(),
             stream.observation_point_name.lower(),
         )
         if any(cleaned in h for h in haystacks if h):
             return stream
 
-    # 3. Check if any distinctive token of a stream appears inside the user's sentence
-    # e.g., "מה המצב בעין עבדת?" or "יש שיטפון בנחל דרגה?"
-    generic_words = {"נחל", "גשר", "כביש", "תצפית", "חניון", "מפל", "סכר", "אזור", "מדבר"}
+    # 3. Check if any distinctive token of a stream's name appears inside the user's sentence
+    # e.g., "מה המצב בעין עבדת?" or "יש שיטפון בנחל ערוגות?"
+    generic_words = {
+        "נחל",
+        "נהר",
+        "גשר",
+        "כביש",
+        "תצפית",
+        "חניון",
+        "מפל",
+        "סכר",
+        "אזור",
+        "מדבר",
+        "עליון",
+        "תחתון",
+    }
     for stream in streams:
         tokens = [
             tok.strip("()[].,?!\"'״׳-")
-            for tok in f"{stream.name_he} {stream.region_he}".split()
+            for tok in stream.name_he.split()
         ]
         distinctive = [t.lower() for t in tokens if len(t) >= 3 and t not in generic_words]
         if any(tok in cleaned for tok in distinctive):
@@ -570,6 +865,42 @@ class PlaceQueryHandler:
                 handled=True,
                 delivery=delivery,
             )
+
+        if target.startswith("region:"):
+            regions = group_streams_by_region(self.registry.streams)
+            raw_idx = target.split(":", 1)[1].strip()
+            try:
+                r_idx = int(raw_idx)
+            except ValueError:
+                r_idx = -1
+            if 0 <= r_idx < len(regions):
+                region_name, region_streams = regions[r_idx]
+                states = {
+                    s.id: self.state_manager.get_stream_state(s.id)
+                    for s in region_streams
+                }
+                snapshots = self.state_manager.get_all_snapshots()
+                text = format_region_menu_text(
+                    region_name,
+                    region_streams,
+                    states,
+                    snapshots,
+                )
+                keyboard = build_region_streams_keyboard(region_streams)
+                delivery = self.notifier.send_chat_message(
+                    chat_id,
+                    text,
+                    reply_markup=keyboard,
+                    dry_run=dry_run,
+                )
+                return QueryActionResult(
+                    update_id=update_id,
+                    chat_id=chat_id,
+                    query_type="region",
+                    stream_id=None,
+                    handled=True,
+                    delivery=delivery,
+                )
 
         stream = self._streams_by_id.get(target)
         if stream is None:

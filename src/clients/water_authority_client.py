@@ -50,6 +50,11 @@ class WaterAuthorityClient:
         self.max_retries = max_retries
         self._owns_client = http_client is None
         self._client = http_client or build_http_client(timeout=timeout)
+        self._host_blocked_this_cycle = False
+
+    def reset_cycle_state(self) -> None:
+        """Clear per-cycle circuit breaker before starting a new monitoring pass."""
+        self._host_blocked_this_cycle = False
 
     def close(self) -> None:
         if self._owns_client:
@@ -97,6 +102,9 @@ class WaterAuthorityClient:
             logger.debug("No hydrometric station_id configured; skipping gauge poll.")
             return None
 
+        if self._host_blocked_this_cycle:
+            return None
+
         station_id = station_config.station_id
         for template in self.endpoint_templates:
             url = template.format(base_url=self.base_url, station_id=station_id)
@@ -109,10 +117,12 @@ class WaterAuthorityClient:
                 )
                 if response.status_code == 403:
                     logger.info(
-                        "Water Authority host blocked automated poll for station %s (HTTP 403); skipping fallback endpoints.",
+                        "Water Authority host blocked automated poll for station %s (HTTP 403); "
+                        "skipping remaining gauges for this cycle.",
                         station_id,
                     )
-                    break
+                    self._host_blocked_this_cycle = True
+                    return None
                 if response.status_code != 200:
                     logger.debug(
                         "Water Authority endpoint %s returned HTTP %s",

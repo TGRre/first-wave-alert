@@ -66,13 +66,12 @@ class AdminCallbackHandler:
             s.id: s for s in registry.streams
         }
 
-    def poll_and_process(
+    def fetch_pending_updates(
         self,
         *,
-        dry_run: bool = False,
-        now: Optional[datetime] = None,
-    ) -> list[CallbackActionResult]:
-        """Fetch pending callback updates from Telegram getUpdates and process each once."""
+        timeout_seconds: int = 0,
+    ) -> tuple[list[dict[str, Any]], Optional[int]]:
+        """Fetch pending Telegram updates using persisted offset without committing yet."""
         last_raw = self.state_manager.get_meta(LAST_UPDATE_META_KEY)
         offset: Optional[int] = None
         if last_raw is not None:
@@ -81,25 +80,37 @@ class AdminCallbackHandler:
             except ValueError:
                 offset = None
 
-        updates = self.notifier.get_updates(offset=offset)
-        if not updates:
-            return []
-
-        results: list[CallbackActionResult] = []
+        updates = self.notifier.get_updates(offset=offset, timeout_seconds=timeout_seconds)
         max_update_id: Optional[int] = None
-
         for update in updates:
             uid = update.get("update_id")
             if isinstance(uid, int):
                 max_update_id = uid if max_update_id is None else max(max_update_id, uid)
+        return updates, max_update_id
 
+    def commit_update_offset(self, max_update_id: Optional[int]) -> None:
+        """Persist highest processed Telegram update_id in SQLite."""
+        if max_update_id is not None:
+            self.state_manager.set_meta(LAST_UPDATE_META_KEY, str(max_update_id))
+
+    def poll_and_process(
+        self,
+        *,
+        dry_run: bool = False,
+        now: Optional[datetime] = None,
+    ) -> list[CallbackActionResult]:
+        """Fetch pending callback updates from Telegram getUpdates and process each once."""
+        updates, max_update_id = self.fetch_pending_updates()
+        if not updates:
+            return []
+
+        results: list[CallbackActionResult] = []
+        for update in updates:
             outcome = self.process_update(update, dry_run=dry_run, now=now)
             if outcome is not None:
                 results.append(outcome)
 
-        if max_update_id is not None:
-            self.state_manager.set_meta(LAST_UPDATE_META_KEY, str(max_update_id))
-
+        self.commit_update_offset(max_update_id)
         return results
 
     def process_update(

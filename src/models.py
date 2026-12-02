@@ -174,6 +174,28 @@ class VerificationResult:
 
 
 @dataclass(frozen=True)
+class StreamSnapshot:
+    """Latest persisted hydrological evaluation snapshot for on-demand bot status queries."""
+
+    stream_id: str
+    evaluated_at: datetime
+    should_alert: bool
+    soil_state: SoilState
+    soil_state_source: SoilStateSource
+    soil_moisture_0_to_7cm: Optional[float]
+    antecedent_48h_mm: float
+    peak_mm_30m: float
+    peak_mm_60m: float
+    active_min_mm_30m: float
+    active_min_mm_60m: float
+    rss_active: bool = False
+    rss_title: Optional[str] = None
+    eta_earliest: Optional[datetime] = None
+    eta_latest: Optional[datetime] = None
+    stations_summary: tuple[dict[str, object], ...] = ()
+
+
+@dataclass(frozen=True)
 class CooldownDecision:
     """Decision returned by StateManager on whether an alert should be sent."""
 

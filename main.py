@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Optional
 
 from src.bot_callbacks import AdminCallbackHandler
+from src.bot_queries import PlaceQueryHandler
 from src.clients.ims_client import IMSClient, MOCK_SCENARIOS
 from src.clients.ims_rss_client import IMSRSSClient
 from src.clients.open_meteo_client import OpenMeteoClient
@@ -99,7 +100,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--check-callbacks-only",
         action="store_true",
-        help="Poll and process pending Telegram Admin HITL inline button callbacks and exit",
+        help="Poll and process pending Telegram Admin HITL callbacks and user /status queries, then exit",
+    )
+    parser.add_argument(
+        "--listen",
+        action="store_true",
+        help="Run a live Telegram long-polling bot listener for instant replies to /status and place buttons",
     )
     parser.add_argument(
         "--schedule",
@@ -228,17 +234,6 @@ def run_cycle(args: argparse.Namespace, settings: AppSettings) -> list[StreamRun
             state_manager=state_manager,
             admin_chat_id=settings.admin_chat_id,
         )
-
-        if args.check_callbacks_only:
-            results = callback_handler.poll_and_process(dry_run=args.dry_run)
-            print(f"Processed {len(results)} admin callback(s).")
-            for item in results:
-                print(
-                    f"  action={item.action} | stream={item.stream_id} | "
-                    f"handled={item.handled} | {item.message}"
-                )
-            return []
-
         runner = FirstWaveRunner(
             registry=registry,
             settings=settings,
@@ -252,6 +247,43 @@ def run_cycle(args: argparse.Namespace, settings: AppSettings) -> list[StreamRun
             verifier=verifier,
             callback_handler=callback_handler,
         )
+        query_handler = PlaceQueryHandler(
+            registry=registry,
+            notifier=notifier,
+            state_manager=state_manager,
+            tz_name=settings.timezone,
+            refresh_stream_fn=runner.evaluate_and_save_snapshot,
+        )
+        runner.query_handler = query_handler
+
+        if args.check_callbacks_only:
+            updates, max_uid = callback_handler.fetch_pending_updates()
+            cb_results = []
+            q_results = []
+            for upd in updates:
+                cb = callback_handler.process_update(upd, dry_run=args.dry_run)
+                if cb is not None:
+                    cb_results.append(cb)
+                q = query_handler.process_update(upd, dry_run=args.dry_run)
+                if q is not None:
+                    q_results.append(q)
+            callback_handler.commit_update_offset(max_uid)
+            print(
+                f"Processed {len(cb_results)} admin callback(s) and "
+                f"{len(q_results)} public place query/queries."
+            )
+            for item in cb_results:
+                print(
+                    f"  [admin] action={item.action} | stream={item.stream_id} | "
+                    f"handled={item.handled} | {item.message}"
+                )
+            for q_item in q_results:
+                print(
+                    f"  [query] chat={q_item.chat_id} | type={q_item.query_type} | "
+                    f"stream={q_item.stream_id}"
+                )
+            return []
+
         outcomes = runner.run_once(
             stream_id=args.stream,
             dry_run=args.dry_run,
@@ -262,6 +294,106 @@ def run_cycle(args: argparse.Namespace, settings: AppSettings) -> list[StreamRun
         _print_dry_run_outcomes(outcomes)
 
     return outcomes
+
+
+def run_listener(args: argparse.Namespace, settings: AppSettings) -> int:
+    """Long-polling Telegram bot listener for instant replies to /status and Admin buttons."""
+    logger = logging.getLogger(__name__)
+    if not settings.telegram_bot_token:
+        logger.error("BOT_TOKEN must be set in .env to run --listen mode.")
+        return 1
+
+    registry = load_streams_config(args.config)
+    state_manager = StateManager(settings.state_db_path)
+
+    with (
+        IMSClient(
+            api_token=settings.ims_api_token,
+            mock_scenario=args.mock,
+            timeout=settings.http_timeout_seconds,
+            max_retries=settings.http_max_retries,
+        ) as ims_client,
+        OpenMeteoClient(
+            timeout=settings.http_timeout_seconds,
+            max_retries=settings.http_max_retries,
+        ) as open_meteo_client,
+        IMSRSSClient(
+            timeout=settings.http_timeout_seconds,
+            max_retries=settings.http_max_retries,
+        ) as ims_rss_client,
+        RainViewerClient(
+            timeout=settings.http_timeout_seconds,
+            max_retries=settings.http_max_retries,
+        ) as rainviewer_client,
+        WaterAuthorityClient(
+            base_url=settings.water_authority_base_url,
+            mock_flow_m3s=args.mock_flow,
+            mock_level_jump_cm=args.mock_level_jump,
+            timeout=settings.http_timeout_seconds,
+            max_retries=settings.http_max_retries,
+        ) as water_authority_client,
+        TelegramNotifier(
+            bot_token=settings.telegram_bot_token,
+            channel_id=settings.telegram_channel_id,
+            admin_chat_id=settings.admin_chat_id,
+            timeout=max(35.0, settings.http_timeout_seconds),
+            max_retries=settings.http_max_retries,
+        ) as notifier,
+    ):
+        verifier = FloodVerifier(
+            state_manager=state_manager,
+            notifier=notifier,
+            water_authority_client=water_authority_client,
+            events_log_path=settings.events_log_path,
+            tz_name=settings.timezone,
+        )
+        callback_handler = AdminCallbackHandler(
+            registry=registry,
+            notifier=notifier,
+            verifier=verifier,
+            state_manager=state_manager,
+            admin_chat_id=settings.admin_chat_id,
+        )
+        runner = FirstWaveRunner(
+            registry=registry,
+            settings=settings,
+            ims_client=ims_client,
+            open_meteo_client=open_meteo_client,
+            ims_rss_client=ims_rss_client,
+            rainviewer_client=rainviewer_client,
+            state_manager=state_manager,
+            notifier=notifier,
+            water_authority_client=water_authority_client,
+            verifier=verifier,
+            callback_handler=callback_handler,
+        )
+        query_handler = PlaceQueryHandler(
+            registry=registry,
+            notifier=notifier,
+            state_manager=state_manager,
+            tz_name=settings.timezone,
+            refresh_stream_fn=runner.evaluate_and_save_snapshot,
+        )
+
+        logger.info(
+            "Started Telegram live listener for %d streams (/status, /places, inline buttons). Press Ctrl+C to stop.",
+            len(registry.streams),
+        )
+        try:
+            while True:
+                updates, max_uid = callback_handler.fetch_pending_updates(timeout_seconds=25)
+                if not updates:
+                    continue
+                for upd in updates:
+                    try:
+                        callback_handler.process_update(upd, dry_run=args.dry_run)
+                        query_handler.process_update(upd, dry_run=args.dry_run)
+                    except Exception:
+                        logger.exception("Error processing Telegram update %s", upd.get("update_id"))
+                callback_handler.commit_update_offset(max_uid)
+        except (KeyboardInterrupt, SystemExit):
+            logger.info("Telegram listener stopped cleanly.")
+    return 0
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -286,6 +418,9 @@ def main(argv: Optional[list[str]] = None) -> int:
             )
         print(f"Total matched stations: {len(stations)}")
         return 0
+
+    if args.listen:
+        return run_listener(args, settings)
 
     if not args.schedule:
         run_cycle(args, settings)

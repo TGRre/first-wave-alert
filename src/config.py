@@ -88,7 +88,10 @@ class StreamConfig(BaseModel):
 
     id: str = Field(..., min_length=1, pattern=r"^[a-z0-9_]+$")
     name_he: str = Field(..., min_length=1)
+    region_he: str = Field(default="")
     observation_point_name: str = Field(..., min_length=1)
+    access_he: str = Field(default="")
+    geology_he: str = Field(default="")
     watershed_center: WatershedCenter
     observation_point_coords: Optional[GeoPoint] = None
     ims_rss_keywords: list[str] = Field(default_factory=list)

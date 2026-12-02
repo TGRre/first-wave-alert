@@ -127,6 +127,9 @@ class IMSClient:
                 max_retries=self.max_retries,
             )
             response.raise_for_status()
+            if response.status_code == 204 or not response.content.strip():
+                logger.warning("IMS returned empty/204 payload for station %s", station_id)
+                return []
             payload = response.json()
         except Exception as exc:
             logger.error("Failed to fetch IMS data for station %s: %s", station_id, exc)
@@ -159,6 +162,8 @@ class IMSClient:
             max_retries=self.max_retries,
         )
         response.raise_for_status()
+        if response.status_code == 204 or not response.content.strip():
+            return {"data": []}
         payload = response.json()
         return payload if isinstance(payload, dict) else {"data": []}
 

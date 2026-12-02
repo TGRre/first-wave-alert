@@ -398,30 +398,78 @@ class TelegramNotifier:
             error=err,
         )
 
+    def send_chat_message(
+        self,
+        chat_id: str | int,
+        text: str,
+        *,
+        reply_to_message_id: Optional[int] = None,
+        reply_markup: Optional[dict[str, Any]] = None,
+        dry_run: bool = False,
+    ) -> DeliveryResult:
+        """Send an HTML message (with optional inline keyboard) to any Telegram chat."""
+        if dry_run:
+            return DeliveryResult(
+                delivered=True,
+                method="dry_run",
+                message_text=text,
+            )
+        if not self.bot_token:
+            return DeliveryResult(
+                delivered=False,
+                method="failed",
+                message_text=text,
+                error="BOT_TOKEN must be set to send chat messages.",
+            )
+        ok, msg_id, err = self._send_message(
+            chat_id,
+            text,
+            reply_to_message_id=reply_to_message_id,
+            reply_markup=reply_markup,
+        )
+        if ok:
+            return DeliveryResult(
+                delivered=True,
+                method="sendMessage",
+                message_text=text,
+                message_id=msg_id,
+            )
+        return DeliveryResult(
+            delivered=False,
+            method="failed",
+            message_text=text,
+            error=err,
+        )
+
     def get_updates(
         self,
         *,
         offset: Optional[int] = None,
         timeout_seconds: int = 0,
+        allowed_updates: tuple[str, ...] = ("callback_query", "message"),
     ) -> list[dict[str, Any]]:
-        """Poll Telegram getUpdates for pending Admin callback_query events."""
+        """Poll Telegram getUpdates for pending messages and callback_query events."""
         if not self.bot_token:
             return []
 
         url = f"{self.api_base}/bot{self.bot_token}/getUpdates"
+        allowed_json = "[" + ",".join(f'"{u}"' for u in allowed_updates) + "]"
         params: dict[str, Any] = {
             "timeout": max(0, timeout_seconds),
-            "allowed_updates": '["callback_query"]',
+            "allowed_updates": allowed_json,
         }
         if offset is not None:
             params["offset"] = offset
 
         try:
+            # Ensure HTTP socket read timeout exceeds Telegram long-polling timeout
+            req_timeout = max(20.0, float(timeout_seconds) + 10.0)
             response = request_with_retry(
                 self._client,
                 "GET",
                 url,
                 params=params,
+                timeout=req_timeout,
                 max_retries=self.max_retries,
             )
             if response.status_code != 200:

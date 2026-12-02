@@ -260,7 +260,7 @@ def test_auto_confirmation_via_mock_flow_from_watch_and_idle(tmp_path: Path) -> 
         )
 
         # Pass 1: dry_spike + mock_flow=3.2 -> Watch Alert + Admin HITL + Confirmed Flood reply!
-        outcomes = runner.run_once(dry_run=False, include_radar=False, now=t0)
+        outcomes = runner.run_once(stream_id="nahal_og", dry_run=False, include_radar=False, now=t0)
         out = outcomes[0]
         assert out.delivery is not None and out.delivery.delivered is True
         assert out.delivery.message_id == 101
@@ -282,7 +282,12 @@ def test_auto_confirmation_via_mock_flow_from_watch_and_idle(tmp_path: Path) -> 
 
         # Pass 2 (10m later): already CONFIRMED_FLOOD -> no duplicate watch or confirmation
         count_before = len(sent_requests)
-        out2 = runner.run_once(dry_run=False, include_radar=False, now=t0 + timedelta(minutes=10))[0]
+        out2 = runner.run_once(
+            stream_id="nahal_og",
+            dry_run=False,
+            include_radar=False,
+            now=t0 + timedelta(minutes=10),
+        )[0]
         assert out2.delivery is None
         assert out2.verification is not None and out2.verification.already_confirmed is True
         assert out2.confirmation_delivery is None
@@ -301,7 +306,12 @@ def test_auto_confirmation_via_mock_flow_from_watch_and_idle(tmp_path: Path) -> 
             notifier=notifier,
             water_authority_client=wa,
         )
-        out_idle = runner_idle.run_once(dry_run=False, include_radar=False, now=t0)[0]
+        out_idle = runner_idle.run_once(
+            stream_id="nahal_og",
+            dry_run=False,
+            include_radar=False,
+            now=t0,
+        )[0]
         assert out_idle.evaluation.should_alert is False
         assert out_idle.verification is not None
         assert out_idle.verification.previous_state == StreamState.IDLE

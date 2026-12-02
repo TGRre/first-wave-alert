@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -12,6 +13,9 @@ from src.models import (
     ConfirmationSource,
     CooldownDecision,
     FloodEvaluation,
+    SoilState,
+    SoilStateSource,
+    StreamSnapshot,
     StreamState,
     StreamStateRecord,
 )
@@ -131,6 +135,28 @@ class StateManager:
                 CREATE TABLE IF NOT EXISTS bot_meta (
                     key TEXT PRIMARY KEY,
                     value TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS stream_snapshots (
+                    stream_id TEXT PRIMARY KEY,
+                    evaluated_at TEXT NOT NULL,
+                    should_alert INTEGER NOT NULL,
+                    soil_state TEXT NOT NULL,
+                    soil_state_source TEXT NOT NULL,
+                    soil_moisture REAL,
+                    antecedent_48h_mm REAL NOT NULL,
+                    peak_mm_30m REAL NOT NULL,
+                    peak_mm_60m REAL NOT NULL,
+                    active_min_mm_30m REAL NOT NULL,
+                    active_min_mm_60m REAL NOT NULL,
+                    rss_active INTEGER NOT NULL DEFAULT 0,
+                    rss_title TEXT,
+                    eta_earliest TEXT,
+                    eta_latest TEXT,
+                    stations_json TEXT NOT NULL DEFAULT '[]'
                 )
                 """
             )
@@ -462,6 +488,85 @@ class StateManager:
                 (key, value),
             )
 
+    def save_snapshot(self, evaluation: FloodEvaluation) -> None:
+        """Persist the latest hydrological evaluation snapshot for interactive bot queries."""
+        stations_payload = [
+            {
+                "station_id": m.station_id,
+                "name_he": m.station_name_he,
+                "mm_30m": m.mm_30m,
+                "mm_60m": m.mm_60m,
+                "antecedent_48h_mm": m.antecedent_48h_mm,
+                "triggered": m.triggered,
+            }
+            for m in evaluation.station_metrics
+        ]
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO stream_snapshots (
+                    stream_id, evaluated_at, should_alert, soil_state, soil_state_source,
+                    soil_moisture, antecedent_48h_mm, peak_mm_30m, peak_mm_60m,
+                    active_min_mm_30m, active_min_mm_60m, rss_active, rss_title,
+                    eta_earliest, eta_latest, stations_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(stream_id) DO UPDATE SET
+                    evaluated_at = excluded.evaluated_at,
+                    should_alert = excluded.should_alert,
+                    soil_state = excluded.soil_state,
+                    soil_state_source = excluded.soil_state_source,
+                    soil_moisture = excluded.soil_moisture,
+                    antecedent_48h_mm = excluded.antecedent_48h_mm,
+                    peak_mm_30m = excluded.peak_mm_30m,
+                    peak_mm_60m = excluded.peak_mm_60m,
+                    active_min_mm_30m = excluded.active_min_mm_30m,
+                    active_min_mm_60m = excluded.active_min_mm_60m,
+                    rss_active = excluded.rss_active,
+                    rss_title = excluded.rss_title,
+                    eta_earliest = excluded.eta_earliest,
+                    eta_latest = excluded.eta_latest,
+                    stations_json = excluded.stations_json
+                """,
+                (
+                    evaluation.stream_id,
+                    evaluation.evaluated_at.isoformat(),
+                    1 if evaluation.should_alert else 0,
+                    evaluation.soil_state.value,
+                    evaluation.soil_state_source.value,
+                    evaluation.soil_moisture_0_to_7cm,
+                    evaluation.antecedent_48h_mm,
+                    evaluation.peak_mm_30m,
+                    evaluation.peak_mm_60m,
+                    evaluation.active_min_mm_30m,
+                    evaluation.active_min_mm_60m,
+                    1 if evaluation.rss_warning.active else 0,
+                    evaluation.rss_warning.matched_title,
+                    evaluation.eta_earliest.isoformat() if evaluation.eta_earliest else None,
+                    evaluation.eta_latest.isoformat() if evaluation.eta_latest else None,
+                    json.dumps(stations_payload, ensure_ascii=False),
+                ),
+            )
+
+    def get_snapshot(self, stream_id: str) -> Optional[StreamSnapshot]:
+        """Return the latest saved StreamSnapshot for a stream, or None."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM stream_snapshots WHERE stream_id = ?",
+                (stream_id,),
+            ).fetchone()
+        return _row_to_snapshot(dict(row)) if row is not None else None
+
+    def get_all_snapshots(self) -> dict[str, StreamSnapshot]:
+        """Return all saved StreamSnapshots keyed by stream_id."""
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM stream_snapshots").fetchall()
+        result: dict[str, StreamSnapshot] = {}
+        for row in rows:
+            snap = _row_to_snapshot(dict(row))
+            if snap is not None:
+                result[snap.stream_id] = snap
+        return result
+
     def reset(self, stream_id: Optional[str] = None) -> None:
         """Clear saved alert state for a specific stream or all streams."""
         with self._connect() as conn:
@@ -510,6 +615,51 @@ def _row_to_state_record(row: dict[str, object]) -> StreamStateRecord:
         ),
         alert_count=int(row.get("alert_count") or 0),
         updated_at=_parse_iso_opt(row.get("updated_at")),
+    )
+
+
+def _row_to_snapshot(row: dict[str, object]) -> Optional[StreamSnapshot]:
+    evaluated_at = _parse_iso_opt(row.get("evaluated_at"))
+    if evaluated_at is None:
+        return None
+    try:
+        soil_state = SoilState(str(row["soil_state"]))
+    except ValueError:
+        soil_state = SoilState.DRY
+    try:
+        soil_source = SoilStateSource(str(row["soil_state_source"]))
+    except ValueError:
+        soil_source = SoilStateSource.DRY
+
+    stations_summary: tuple[dict[str, object], ...] = ()
+    raw_stations = row.get("stations_json")
+    if raw_stations:
+        try:
+            parsed = json.loads(str(raw_stations))
+            if isinstance(parsed, list):
+                stations_summary = tuple(item for item in parsed if isinstance(item, dict))
+        except json.JSONDecodeError:
+            stations_summary = ()
+
+    return StreamSnapshot(
+        stream_id=str(row["stream_id"]),
+        evaluated_at=evaluated_at,
+        should_alert=bool(row.get("should_alert")),
+        soil_state=soil_state,
+        soil_state_source=soil_source,
+        soil_moisture_0_to_7cm=(
+            float(row["soil_moisture"]) if row.get("soil_moisture") is not None else None
+        ),
+        antecedent_48h_mm=float(row.get("antecedent_48h_mm") or 0.0),
+        peak_mm_30m=float(row.get("peak_mm_30m") or 0.0),
+        peak_mm_60m=float(row.get("peak_mm_60m") or 0.0),
+        active_min_mm_30m=float(row.get("active_min_mm_30m") or 0.0),
+        active_min_mm_60m=float(row.get("active_min_mm_60m") or 0.0),
+        rss_active=bool(row.get("rss_active")),
+        rss_title=str(row["rss_title"]) if row.get("rss_title") else None,
+        eta_earliest=_parse_iso_opt(row.get("eta_earliest")),
+        eta_latest=_parse_iso_opt(row.get("eta_latest")),
+        stations_summary=stations_summary,
     )
 
 

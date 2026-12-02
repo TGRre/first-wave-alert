@@ -1,0 +1,576 @@
+"""Interactive Telegram bot query handler so anyone can ask about every monitored place."""
+
+from __future__ import annotations
+
+import html
+import logging
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from typing import Any, Callable, Optional
+from zoneinfo import ZoneInfo
+
+from src.config import StreamConfig, StreamsRegistry
+from src.models import StreamSnapshot, StreamState, StreamStateRecord
+from src.notifier import DeliveryResult, SAFETY_DISCLAIMER_HE, TelegramNotifier
+from src.state import StateManager
+
+logger = logging.getLogger(__name__)
+
+STATUS_MENU_COMMANDS = frozenset({"/start", "/status", "/places", "/help"})
+STATUS_MENU_KEYWORDS_HE = (
+    "מצב",
+    "מקומות",
+    "שיטפונות",
+    "שטפונות",
+    "איפה",
+    "תפריט",
+)
+
+# Optional live refresh callback: (stream_id) -> Optional[StreamSnapshot]
+RefreshStreamFn = Callable[[str], Optional[StreamSnapshot]]
+
+
+@dataclass(frozen=True)
+class QueryActionResult:
+    """Outcome of handling a single public user place-status query."""
+
+    update_id: Optional[int]
+    chat_id: str
+    query_type: str  # "menu" | "all" | "stream"
+    stream_id: Optional[str]
+    handled: bool
+    delivery: Optional[DeliveryResult] = None
+
+
+def build_places_menu_keyboard(streams: list[StreamConfig]) -> dict[str, Any]:
+    """Build inline keyboard with an 'All Places Summary' button + 2 buttons per row."""
+    rows: list[list[dict[str, str]]] = [
+        [{"text": f"📊 סיכום כל {len(streams)} המקומות", "callback_data": "status:all"}]
+    ]
+    current_row: list[dict[str, str]] = []
+    for stream in streams:
+        label = (
+            f"🌊 {stream.name_he} ({stream.region_he})"
+            if stream.region_he
+            else f"🌊 {stream.name_he}"
+        )
+        current_row.append({"text": label, "callback_data": f"status:{stream.id}"})
+        if len(current_row) == 2:
+            rows.append(current_row)
+            current_row = []
+    if current_row:
+        rows.append(current_row)
+    return {"inline_keyboard": rows}
+
+
+def build_stream_detail_keyboard(stream_id: str) -> dict[str, Any]:
+    """Build inline keyboard shown under a single-stream status card."""
+    return {
+        "inline_keyboard": [
+            [
+                {"text": "🔄 רענן מקום זה", "callback_data": f"status:{stream_id}"},
+                {"text": "📋 כל המקומות", "callback_data": "status:menu"},
+            ]
+        ]
+    }
+
+
+def _status_badge(
+    state_record: StreamStateRecord,
+    snapshot: Optional[StreamSnapshot],
+) -> str:
+    if state_record.state == StreamState.CONFIRMED_FLOOD:
+        return "🚨 שיטפון מאומת!"
+    if state_record.state == StreamState.WATCH_ALERT_SENT or (
+        snapshot is not None and snapshot.should_alert
+    ):
+        return "🌊 התראת גל ראשון פעילה!"
+    if snapshot is None:
+        return "⏳ ממתין למדידה ראשונה"
+
+    ratio_30 = (
+        snapshot.peak_mm_30m / snapshot.active_min_mm_30m
+        if snapshot.active_min_mm_30m > 0
+        else 0.0
+    )
+    ratio_60 = (
+        snapshot.peak_mm_60m / snapshot.active_min_mm_60m
+        if snapshot.active_min_mm_60m > 0
+        else 0.0
+    )
+    if max(ratio_30, ratio_60) >= 0.5:
+        return "🟡 מתחמם (מעל 50% מהסף)"
+    if snapshot.rss_active:
+        return "🟠 אזהרת השמ\"ט באזור (גשם עדיין מתחת לסף)"
+    return "🟢 שקט / במעקב"
+
+
+def format_places_menu_text(streams: list[StreamConfig]) -> str:
+    """Format the welcome / place-picker prompt in Hebrew."""
+    return (
+        f"🌊 <b>התראת גל ראשון — מוקדי צפייה בשיטפונות ({len(streams)} מקומות לרכב פרטי)</b>\n"
+        "בחר מקום מהכפתורים למטה כדי לראות מצב גשם חי, לחות קרקע, סף שיטפון, "
+        "מסלע וגישה בטוחה לרכב פרטי:\n"
+        "<i>ניתן גם לכתוב שם נחל או /status &lt;שם&gt;.</i>"
+    )
+
+
+def format_stream_status_card(
+    stream: StreamConfig,
+    state_record: StreamStateRecord,
+    snapshot: Optional[StreamSnapshot],
+    *,
+    tz_name: str = "Asia/Jerusalem",
+) -> str:
+    """Format a detailed Hebrew status card for a single monitored place."""
+    local_tz = ZoneInfo(tz_name)
+    badge = _status_badge(state_record, snapshot)
+    title_region = f" ({html.escape(stream.region_he)})" if stream.region_he else ""
+
+    lines: list[str] = [
+        f"📍 <b>{html.escape(stream.name_he)}{title_region}</b>",
+        f"📌 <b>סטטוס:</b> {badge}",
+        f"🔭 <b>נקודת תצפית:</b> {html.escape(stream.observation_point_name)}",
+    ]
+
+    if stream.access_he:
+        lines.append(f"🚗 <b>גישה (רכב פרטי):</b> {html.escape(stream.access_he)}")
+    if stream.geology_he:
+        lines.append(f"🪨 <b>מסלע ונגר:</b> {html.escape(stream.geology_he)}")
+
+    if state_record.state == StreamState.CONFIRMED_FLOOD and state_record.confirmed_flow_m3s is not None:
+        lines.append(f"💧 <b>ספיקה מאומתת:</b> <b>{state_record.confirmed_flow_m3s:.2f} מ\"ק/שנייה</b>")
+
+    if snapshot is None:
+        lines.append("")
+        lines.append("⏳ עדיין לא נשמרה מדידה עדכנית עבור מקום זה. נסה שוב בעוד מספר דקות.")
+    else:
+        pct_30 = (
+            (snapshot.peak_mm_30m / snapshot.active_min_mm_30m) * 100.0
+            if snapshot.active_min_mm_30m > 0
+            else 0.0
+        )
+        pct_60 = (
+            (snapshot.peak_mm_60m / snapshot.active_min_mm_60m) * 100.0
+            if snapshot.active_min_mm_60m > 0
+            else 0.0
+        )
+        lines.append("")
+        lines.append(
+            f"🌧️ <b>גשם שיא נוכחי מול סף ({snapshot.soil_state.value}):</b>\n"
+            f"• 30 דק': <b>{snapshot.peak_mm_30m:.1f} מ\"מ</b> / סף {snapshot.active_min_mm_30m:.1f} מ\"מ ({pct_30:.0f}%)\n"
+            f"• 60 דק': <b>{snapshot.peak_mm_60m:.1f} מ\"מ</b> / סף {snapshot.active_min_mm_60m:.1f} מ\"מ ({pct_60:.0f}%)"
+        )
+
+        if snapshot.stations_summary:
+            lines.append("📡 <b>תחנות השמ\"ט באגן:</b>")
+            for st in snapshot.stations_summary:
+                st_name = html.escape(str(st.get("name_he") or st.get("station_id")))
+                m30 = float(st.get("mm_30m") or 0.0)
+                m60 = float(st.get("mm_60m") or 0.0)
+                a48 = float(st.get("antecedent_48h_mm") or 0.0)
+                lines.append(
+                    f"  • {st_name}: {m30:.1f} מ\"מ/30ד' | {m60:.1f} מ\"מ/60ד' (48ש': {a48:.1f})"
+                )
+
+        soil_parts: list[str] = []
+        if snapshot.soil_moisture_0_to_7cm is not None:
+            soil_parts.append(f"לחות {snapshot.soil_moisture_0_to_7cm * 100:.0f}%")
+        soil_parts.append(f"48 שע': {snapshot.antecedent_48h_mm:.1f} מ\"מ")
+        lines.append(f"🌱 <b>מצב קרקע:</b> {snapshot.soil_state.value} ({', '.join(soil_parts)})")
+
+        if snapshot.rss_active:
+            rss_title = html.escape((snapshot.rss_title or "אזהרה פעילה")[:100])
+            lines.append(f"🏛️ <b>אזהרת השמ\"ט:</b> פעילה — {rss_title}")
+        else:
+            lines.append("🏛️ <b>אזהרת השמ\"ט:</b> אין אזהרה פעילה לאזור")
+
+        if snapshot.eta_earliest and snapshot.eta_latest:
+            eta_s = snapshot.eta_earliest.astimezone(local_tz).strftime("%H:%M")
+            eta_e = snapshot.eta_latest.astimezone(local_tz).strftime("%H:%M")
+            lines.append(f"⏱️ <b>חלון הגעה משוער:</b> <b>{eta_s} – {eta_e}</b>")
+
+        updated_local = snapshot.evaluated_at.astimezone(local_tz).strftime("%d/%m %H:%M")
+        lines.append(f"🕒 <i>עודכן לאחרונה (שעון ישראל): {updated_local}</i>")
+
+    lines.append("")
+    lines.append(SAFETY_DISCLAIMER_HE)
+    return "\n".join(lines)
+
+
+def format_all_places_summary(
+    streams: list[StreamConfig],
+    states: dict[str, StreamStateRecord],
+    snapshots: dict[str, StreamSnapshot],
+    *,
+    tz_name: str = "Asia/Jerusalem",
+) -> str:
+    """Format a compact nationwide overview card for all monitored streams."""
+    local_tz = ZoneInfo(tz_name)
+    lines: list[str] = [
+        f"📊 <b>תמונת מצב ארצית — {len(streams)} מוקדי צפייה בשיטפונות</b>",
+        "",
+    ]
+    latest_ts: Optional[datetime] = None
+
+    for stream in streams:
+        rec = states.get(stream.id, StreamStateRecord(stream_id=stream.id))
+        snap = snapshots.get(stream.id)
+        badge = _status_badge(rec, snap)
+        region_tag = f" [{html.escape(stream.region_he)}]" if stream.region_he else ""
+        if snap is not None:
+            if latest_ts is None or snap.evaluated_at > latest_ts:
+                latest_ts = snap.evaluated_at
+            rss_flag = " 🏛️" if snap.rss_active else ""
+            lines.append(
+                f"• <b>{html.escape(stream.name_he)}</b>{region_tag}: {badge}{rss_flag}\n"
+                f"   שיא: {snap.peak_mm_30m:.1f}/{snap.active_min_mm_30m:.0f} מ\"מ (30ד') | "
+                f"{snap.peak_mm_60m:.1f}/{snap.active_min_mm_60m:.0f} מ\"מ (60ד') | קרקע: {snap.soil_state.value}"
+            )
+        else:
+            lines.append(f"• <b>{html.escape(stream.name_he)}</b>{region_tag}: {badge}")
+
+    if latest_ts is not None:
+        lines.append("")
+        lines.append(
+            f"🕒 <i>עודכן לאחרונה (שעון ישראל): {latest_ts.astimezone(local_tz).strftime('%d/%m %H:%M')}</i>"
+        )
+    lines.append("\nבחר מקום מהתפריט לפירוט מלא, תחנות ודרכי גישה.")
+    return "\n".join(lines)
+
+
+def match_stream_from_query(
+    query_text: str,
+    streams: list[StreamConfig],
+) -> Optional[StreamConfig]:
+    """Match a user's command argument or free Hebrew/English text to a configured stream."""
+    cleaned = query_text.strip().lower()
+    if not cleaned:
+        return None
+
+    # Strip common command prefix (e.g. "/status@mybot nahal_og" -> "nahal_og")
+    if cleaned.startswith("/"):
+        parts = cleaned.split(maxsplit=1)
+        cleaned = parts[1].strip() if len(parts) > 1 else ""
+        if not cleaned:
+            return None
+
+    # 1. Exact stream ID or full Hebrew name match
+    for stream in streams:
+        if cleaned == stream.id.lower() or cleaned == stream.name_he.lower():
+            return stream
+
+    # 2. Substring match on stream ID, name_he, region_he, or observation_point_name
+    for stream in streams:
+        haystacks = (
+            stream.id.lower(),
+            stream.name_he.lower(),
+            stream.region_he.lower(),
+            stream.observation_point_name.lower(),
+        )
+        if any(cleaned in h for h in haystacks if h):
+            return stream
+
+    # 3. Check if any distinctive token of a stream appears inside the user's sentence
+    # e.g., "מה המצב בעין עבדת?" or "יש שיטפון בנחל דרגה?"
+    generic_words = {"נחל", "גשר", "כביש", "תצפית", "חניון", "מפל", "סכר", "אזור", "מדבר"}
+    for stream in streams:
+        tokens = [
+            tok.strip("()[].,?!\"'״׳-")
+            for tok in f"{stream.name_he} {stream.region_he}".split()
+        ]
+        distinctive = [t.lower() for t in tokens if len(t) >= 3 and t not in generic_words]
+        if any(tok in cleaned for tok in distinctive):
+            return stream
+
+    return None
+
+
+def parse_status_callback(raw_data: str) -> Optional[str]:
+    """Parse 'status:<target>' callback payload -> target ('menu', 'all', or stream_id)."""
+    if not raw_data or ":" not in raw_data:
+        return None
+    prefix, target = raw_data.split(":", 1)
+    if prefix.strip() != "status":
+        return None
+    target = target.strip()
+    return target or None
+
+
+class PlaceQueryHandler:
+    """Answers public Telegram queries (/status, /places, Hebrew text, inline buttons)."""
+
+    def __init__(
+        self,
+        *,
+        registry: StreamsRegistry,
+        notifier: TelegramNotifier,
+        state_manager: StateManager,
+        tz_name: str = "Asia/Jerusalem",
+        refresh_stream_fn: Optional[RefreshStreamFn] = None,
+        stale_after_minutes: int = 12,
+    ) -> None:
+        self.registry = registry
+        self.notifier = notifier
+        self.state_manager = state_manager
+        self.tz_name = tz_name
+        self.refresh_stream_fn = refresh_stream_fn
+        self.stale_after_minutes = stale_after_minutes
+        self._streams_by_id: dict[str, StreamConfig] = {
+            s.id: s for s in registry.streams
+        }
+
+    def is_public_query_update(self, update: dict[str, Any]) -> bool:
+        """Return True if this Telegram update is a public status command/button query."""
+        callback = update.get("callback_query")
+        if isinstance(callback, dict):
+            return parse_status_callback(str(callback.get("data") or "")) is not None
+
+        message = update.get("message")
+        if isinstance(message, dict) and message.get("text"):
+            return self._classify_message(str(message["text"])) is not None
+        return False
+
+    def process_update(
+        self,
+        update: dict[str, Any],
+        *,
+        dry_run: bool = False,
+        now: Optional[datetime] = None,
+    ) -> Optional[QueryActionResult]:
+        """Handle a single public status callback_query or text message update."""
+        ref_now = _ensure_utc(now or datetime.now(timezone.utc))
+        update_id = update.get("update_id") if isinstance(update.get("update_id"), int) else None
+
+        # 1. Inline keyboard tap: status:<target>
+        callback = update.get("callback_query")
+        if isinstance(callback, dict):
+            target = parse_status_callback(str(callback.get("data") or ""))
+            if target is None:
+                return None
+
+            callback_id = str(callback.get("id") or "")
+            chat_id = _extract_callback_chat_id(callback)
+            if chat_id is None:
+                return None
+
+            if not dry_run and callback_id:
+                self.notifier.answer_callback_query(callback_id)
+
+            return self._reply_for_target(
+                chat_id=chat_id,
+                target=target,
+                update_id=update_id,
+                dry_run=dry_run,
+                now=ref_now,
+            )
+
+        # 2. Text command or natural Hebrew query message
+        message = update.get("message")
+        if not isinstance(message, dict) or not message.get("text"):
+            return None
+
+        chat = message.get("chat")
+        chat_id_raw = chat.get("id") if isinstance(chat, dict) else None
+        if chat_id_raw is None:
+            return None
+        chat_id = str(chat_id_raw)
+
+        classified = self._classify_message(str(message["text"]))
+        if classified is None:
+            return None
+
+        return self._reply_for_target(
+            chat_id=chat_id,
+            target=classified,
+            update_id=update_id,
+            dry_run=dry_run,
+            now=ref_now,
+        )
+
+    def _classify_message(self, raw_text: str) -> Optional[str]:
+        """Classify incoming text into 'menu', 'all', '<stream_id>', or None."""
+        text = raw_text.strip()
+        if not text:
+            return None
+
+        # Command format: /status, /status@BotName, /status nahal_og, /places, /start, /help
+        if text.startswith("/"):
+            first, *rest = text.split(maxsplit=1)
+            cmd = first.split("@", 1)[0].lower()
+            if cmd not in STATUS_MENU_COMMANDS:
+                return None
+            arg = rest[0].strip() if rest else ""
+            if arg:
+                if arg.lower() in ("all", "הכל", "כולם"):
+                    return "all"
+                matched = match_stream_from_query(arg, self.registry.streams)
+                if matched is not None:
+                    return matched.id
+            return "menu"
+
+        # Free-text Hebrew / English place mention (e.g. "מה המצב בנחל דרגה?")
+        matched = match_stream_from_query(text, self.registry.streams)
+        if matched is not None:
+            return matched.id
+
+        lower = text.lower()
+        if any(kw in lower for kw in STATUS_MENU_KEYWORDS_HE):
+            return "menu"
+
+        return None
+
+    def _reply_for_target(
+        self,
+        *,
+        chat_id: str,
+        target: str,
+        update_id: Optional[int],
+        dry_run: bool,
+        now: datetime,
+    ) -> QueryActionResult:
+        if target == "menu":
+            text = format_places_menu_text(self.registry.streams)
+            keyboard = build_places_menu_keyboard(self.registry.streams)
+            delivery = self.notifier.send_chat_message(
+                chat_id,
+                text,
+                reply_markup=keyboard,
+                dry_run=dry_run,
+            )
+            return QueryActionResult(
+                update_id=update_id,
+                chat_id=chat_id,
+                query_type="menu",
+                stream_id=None,
+                handled=True,
+                delivery=delivery,
+            )
+
+        if target == "all":
+            states = {
+                s.id: self.state_manager.get_stream_state(s.id)
+                for s in self.registry.streams
+            }
+            snapshots = self._get_fresh_snapshots_all(now=now)
+            text = format_all_places_summary(
+                self.registry.streams,
+                states,
+                snapshots,
+                tz_name=self.tz_name,
+            )
+            keyboard = build_places_menu_keyboard(self.registry.streams)
+            delivery = self.notifier.send_chat_message(
+                chat_id,
+                text,
+                reply_markup=keyboard,
+                dry_run=dry_run,
+            )
+            return QueryActionResult(
+                update_id=update_id,
+                chat_id=chat_id,
+                query_type="all",
+                stream_id=None,
+                handled=True,
+                delivery=delivery,
+            )
+
+        stream = self._streams_by_id.get(target)
+        if stream is None:
+            text = format_places_menu_text(self.registry.streams)
+            keyboard = build_places_menu_keyboard(self.registry.streams)
+            delivery = self.notifier.send_chat_message(
+                chat_id,
+                text,
+                reply_markup=keyboard,
+                dry_run=dry_run,
+            )
+            return QueryActionResult(
+                update_id=update_id,
+                chat_id=chat_id,
+                query_type="menu",
+                stream_id=None,
+                handled=True,
+                delivery=delivery,
+            )
+
+        state_record = self.state_manager.get_stream_state(stream.id)
+        snapshot = self._get_fresh_snapshot(stream.id, now=now)
+        text = format_stream_status_card(
+            stream,
+            state_record,
+            snapshot,
+            tz_name=self.tz_name,
+        )
+        keyboard = build_stream_detail_keyboard(stream.id)
+        delivery = self.notifier.send_chat_message(
+            chat_id,
+            text,
+            reply_markup=keyboard,
+            dry_run=dry_run,
+        )
+        return QueryActionResult(
+            update_id=update_id,
+            chat_id=chat_id,
+            query_type="stream",
+            stream_id=stream.id,
+            handled=True,
+            delivery=delivery,
+        )
+
+    def _get_fresh_snapshot(
+        self,
+        stream_id: str,
+        *,
+        now: datetime,
+    ) -> Optional[StreamSnapshot]:
+        snap = self.state_manager.get_snapshot(stream_id)
+        if self._is_stale(snap, now) and self.refresh_stream_fn is not None:
+            try:
+                refreshed = self.refresh_stream_fn(stream_id)
+                if refreshed is not None:
+                    return refreshed
+            except Exception as exc:
+                logger.warning("On-demand refresh failed for %s: %s", stream_id, exc)
+        return snap
+
+    def _get_fresh_snapshots_all(
+        self,
+        *,
+        now: datetime,
+    ) -> dict[str, StreamSnapshot]:
+        snapshots = self.state_manager.get_all_snapshots()
+        if self.refresh_stream_fn is not None:
+            for stream in self.registry.streams:
+                if self._is_stale(snapshots.get(stream.id), now):
+                    try:
+                        refreshed = self.refresh_stream_fn(stream.id)
+                        if refreshed is not None:
+                            snapshots[stream.id] = refreshed
+                    except Exception as exc:
+                        logger.warning("On-demand refresh failed for %s: %s", stream.id, exc)
+        return snapshots
+
+    def _is_stale(self, snap: Optional[StreamSnapshot], now: datetime) -> bool:
+        if snap is None:
+            return True
+        age = _ensure_utc(now) - _ensure_utc(snap.evaluated_at)
+        return age > timedelta(minutes=self.stale_after_minutes)
+
+
+def _extract_callback_chat_id(callback: dict[str, Any]) -> Optional[str]:
+    msg = callback.get("message")
+    if isinstance(msg, dict):
+        chat = msg.get("chat")
+        if isinstance(chat, dict) and chat.get("id") is not None:
+            return str(chat["id"])
+    sender = callback.get("from")
+    if isinstance(sender, dict) and sender.get("id") is not None:
+        return str(sender["id"])
+    return None
+
+
+def _ensure_utc(dt: datetime) -> datetime:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)

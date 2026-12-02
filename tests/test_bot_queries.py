@@ -1,0 +1,237 @@
+"""Tests for the 8 nationwide streams registry and interactive Telegram place query bot."""
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+import httpx
+import pytest
+
+from src.analyzer import evaluate_stream
+from src.bot_callbacks import AdminCallbackHandler
+from src.bot_queries import (
+    PlaceQueryHandler,
+    build_places_menu_keyboard,
+    match_stream_from_query,
+    parse_status_callback,
+)
+from src.clients.ims_client import IMSClient, generate_mock_rain_samples
+from src.clients.ims_rss_client import IMSRSSClient
+from src.clients.open_meteo_client import OpenMeteoClient
+from src.clients.rainviewer_client import RainViewerClient
+from src.config import AppSettings, load_streams_config
+from src.models import RSSWarning, SoilMoistureData
+from src.notifier import TelegramNotifier
+from src.runner import FirstWaveRunner
+from src.state import StateManager
+from src.verifier import FloodVerifier
+
+
+def test_all_eight_nationwide_streams_configured_with_metadata() -> None:
+    registry = load_streams_config(Path("config/streams.yaml"))
+    ids = [s.id for s in registry.streams]
+    expected_ids = [
+        "nahal_og",
+        "nahal_saar",
+        "nahal_kana",
+        "nahal_tirza",
+        "nahal_darga",
+        "nahal_zin_ein_avdat",
+        "nahal_mamshit",
+        "nahal_ramon",
+    ]
+    assert ids == expected_ids
+
+    for stream in registry.streams:
+        assert stream.region_he, f"{stream.id} missing region_he"
+        assert stream.access_he, f"{stream.id} missing access_he"
+        assert stream.geology_he, f"{stream.id} missing geology_he"
+        assert len(stream.stations) >= 2
+        assert stream.observation_point_coords is not None
+        assert len(stream.ims_rss_keywords) >= 2
+
+
+def test_match_stream_from_hebrew_and_english_queries() -> None:
+    registry = load_streams_config(Path("config/streams.yaml"))
+    streams = registry.streams
+
+    assert match_stream_from_query("nahal_darga", streams) is not None
+    assert match_stream_from_query("nahal_darga", streams).id == "nahal_darga"  # type: ignore[union-attr]
+    assert match_stream_from_query("מה המצב בעין עבדת?", streams).id == "nahal_zin_ein_avdat"  # type: ignore[union-attr]
+    assert match_stream_from_query("יש שיטפון בנחל דרגה?", streams).id == "nahal_darga"  # type: ignore[union-attr]
+    assert match_stream_from_query("מפל סער", streams).id == "nahal_saar"  # type: ignore[union-attr]
+    assert match_stream_from_query("ממשית", streams).id == "nahal_mamshit"  # type: ignore[union-attr]
+    assert match_stream_from_query("מכתש רמון", streams).id == "nahal_ramon"  # type: ignore[union-attr]
+    assert match_stream_from_query("/status נחל תרצה", streams).id == "nahal_tirza"  # type: ignore[union-attr]
+    assert parse_status_callback("status:nahal_darga") == "nahal_darga"
+    assert parse_status_callback("status:all") == "all"
+    assert parse_status_callback("confirm:nahal_og") is None
+
+
+def test_snapshot_persistence_and_public_bot_queries(tmp_path: Path) -> None:
+    """Any user (non-admin) can ask /status, tap place buttons, or query a place in Hebrew."""
+    registry = load_streams_config(Path("config/streams.yaml"))
+    state = StateManager(tmp_path / "state.db")
+    now = datetime(2025, 11, 20, 12, 0, tzinfo=timezone.utc)
+
+    # Save a live snapshot for nahal_darga
+    darga = next(s for s in registry.streams if s.id == "nahal_darga")
+    samples = {
+        darga.stations[0].station_id: generate_mock_rain_samples("dry_spike", now=now, station_index=0),
+        darga.stations[1].station_id: [],
+    }
+    ev = evaluate_stream(
+        darga,
+        samples,
+        soil_moisture=SoilMoistureData(timestamp=now, moisture_0_to_7cm=0.19),
+        rss_warning=RSSWarning(active=True, matched_title="אזהרת שיטפונות במדבר יהודה"),
+        now=now,
+    )
+    state.save_snapshot(ev)
+    snap = state.get_snapshot("nahal_darga")
+    assert snap is not None
+    assert snap.peak_mm_30m == pytest.approx(10.8)
+    assert snap.rss_active is True
+
+    sent_payloads: list[tuple[str, dict]] = []
+
+    def _tg_handler(req: httpx.Request) -> httpx.Response:
+        body = json.loads(req.content.decode("utf-8")) if req.content else {}
+        sent_payloads.append((req.url.path, body))
+        return httpx.Response(200, json={"ok": True, "result": {"message_id": len(sent_payloads)}})
+
+    with httpx.Client(transport=httpx.MockTransport(_tg_handler)) as tg_http:
+        notifier = TelegramNotifier("TOKEN", "@chan", admin_chat_id="999001", http_client=tg_http, max_retries=1)
+        handler = PlaceQueryHandler(
+            registry=registry,
+            notifier=notifier,
+            state_manager=state,
+        )
+
+        # 1. Non-admin user sends /status -> gets menu with all 8 places
+        res_menu = handler.process_update(
+            {"update_id": 10, "message": {"chat": {"id": 555000}, "text": "/status"}},
+            now=now,
+        )
+        assert res_menu is not None and res_menu.query_type == "menu"
+        menu_body = sent_payloads[-1][1]
+        assert menu_body["chat_id"] == "555000"
+        assert menu_body["reply_markup"] == build_places_menu_keyboard(registry.streams)
+
+        # 2. Non-admin taps inline button status:nahal_darga -> gets detailed status card
+        res_stream = handler.process_update(
+            {
+                "update_id": 11,
+                "callback_query": {
+                    "id": "cb_public_1",
+                    "from": {"id": 555000},
+                    "message": {"message_id": 1, "chat": {"id": 555000}},
+                    "data": "status:nahal_darga",
+                },
+            },
+            now=now,
+        )
+        assert res_stream is not None and res_stream.query_type == "stream"
+        assert res_stream.stream_id == "nahal_darga"
+        detail_msg = sent_payloads[-1][1]["text"]
+        assert "נחל דרגה" in detail_msg
+        assert "10.8" in detail_msg
+        assert "מצוקי דרגות" in detail_msg
+        assert "תצורת משאש" in detail_msg
+
+        # 3. Group chat user taps status:all -> gets nationwide overview of all 8 places
+        res_all = handler.process_update(
+            {
+                "update_id": 12,
+                "callback_query": {
+                    "id": "cb_public_2",
+                    "from": {"id": 777111},
+                    "message": {"message_id": 2, "chat": {"id": -100999888}},
+                    "data": "status:all",
+                },
+            },
+            now=now,
+        )
+        assert res_all is not None and res_all.query_type == "all"
+        summary_msg = sent_payloads[-1][1]["text"]
+        assert sent_payloads[-1][1]["chat_id"] == "-100999888"
+        for stream in registry.streams:
+            assert stream.name_he in summary_msg
+
+
+def test_runner_answers_queued_public_queries_with_fresh_snapshots(tmp_path: Path) -> None:
+    """In cron mode, runner refreshes snapshots first and then answers queued /status queries."""
+    registry = load_streams_config(Path("config/streams.yaml"))
+    settings = AppSettings(
+        state_db_path=tmp_path / "state.db",
+        events_log_path=tmp_path / "events_log.csv",
+        output_dir=tmp_path / "output",
+        admin_chat_id="999001",
+    )
+    state = StateManager(settings.state_db_path)
+    now = datetime(2025, 11, 20, 12, 0, tzinfo=timezone.utc)
+
+    sent_messages: list[dict] = []
+
+    def _tg_handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path.endswith("/getUpdates"):
+            return httpx.Response(
+                200,
+                json={
+                    "ok": True,
+                    "result": [
+                        {
+                            "update_id": 500,
+                            "message": {
+                                "chat": {"id": 444222},
+                                "text": "מה המצב בנחל אוג?",
+                            },
+                        }
+                    ],
+                },
+            )
+        body = json.loads(req.content.decode("utf-8")) if req.content else {}
+        sent_messages.append(body)
+        return httpx.Response(200, json={"ok": True, "result": {"message_id": len(sent_messages)}})
+
+    offline_503 = httpx.MockTransport(lambda req: httpx.Response(503))
+
+    with (
+        httpx.Client(transport=offline_503) as offline_http,
+        httpx.Client(transport=httpx.MockTransport(_tg_handler)) as tg_http,
+    ):
+        notifier = TelegramNotifier("TOKEN", "@chan", admin_chat_id="999001", http_client=tg_http, max_retries=1)
+        verifier = FloodVerifier(state_manager=state, notifier=notifier, events_log_path=settings.events_log_path)
+        cb_handler = AdminCallbackHandler(
+            registry=registry,
+            notifier=notifier,
+            verifier=verifier,
+            state_manager=state,
+            admin_chat_id="999001",
+        )
+        q_handler = PlaceQueryHandler(
+            registry=registry,
+            notifier=notifier,
+            state_manager=state,
+        )
+        runner = FirstWaveRunner(
+            registry=registry,
+            settings=settings,
+            ims_client=IMSClient(mock_scenario="slow_drizzle_no_alert"),
+            open_meteo_client=OpenMeteoClient(http_client=offline_http, max_retries=1),
+            ims_rss_client=IMSRSSClient(feed_urls=("https://example.test/rss",), http_client=offline_http, max_retries=1),
+            rainviewer_client=RainViewerClient(http_client=offline_http, max_retries=1),
+            state_manager=state,
+            notifier=notifier,
+            callback_handler=cb_handler,
+            query_handler=q_handler,
+        )
+
+        runner.run_once(stream_id="nahal_og", dry_run=False, include_radar=False, now=now)
+        assert len(runner.last_query_results) == 1
+        assert runner.last_query_results[0].stream_id == "nahal_og"
+        assert state.get_meta("telegram_last_update_id") == "500"
+        assert len(sent_messages) == 1
+        assert sent_messages[0]["chat_id"] == "444222"
+        assert "נחל אוג" in sent_messages[0]["text"]
+        assert "1.3" in sent_messages[0]["text"]  # fresh snapshot peak_30m (1.26 -> 1.3)

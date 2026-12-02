@@ -543,6 +543,7 @@ def format_channel_dashboard(
     if len(streams) > 8:
         lines: list[str] = [
             f"📡 <b>לוח מצב ארצי חי — {len(streams)} נחלים ותחנות מדידה בישראל</b>",
+            f"🕒 <b>עודכן (שעון ישראל):</b> {stamp}",
             "<i>מתעדכן אוטומטית כל 10 דקות (גשם השמ\"ט, לחות קרקע, אגני ניקוז ואזהרות).</i>",
             "",
         ]
@@ -559,12 +560,12 @@ def format_channel_dashboard(
         lines.append(
             "💬 <i>לפירוט אגן ניקוז, אופי האדמה, לחות קרקע ותחנת מדידה של כל נחל — לחצו על הבוט למטה.</i>"
         )
-        lines.append(f"🕒 <b>עודכן (שעון ישראל):</b> {stamp}")
         lines.append(SAFETY_DISCLAIMER_HE)
         return _truncate_telegram_text("\n".join(lines))
 
     lines = [
         f"📡 <b>לוח מצב חי — מוקדי שיטפונות ({len(streams)} נחלים)</b>",
+        f"🕒 <b>עודכן (שעון ישראל):</b> {stamp}",
         "<i>הודעה זו מתעדכנת אוטומטית כל 10 דקות ללא התראות ספאם.</i>",
         "",
     ]
@@ -595,7 +596,6 @@ def format_channel_dashboard(
         lines.append(_format_flow_line(stream, rec, snap, compact=True))
 
     lines.append("")
-    lines.append(f"🕒 <b>עודכן (שעון ישראל):</b> {stamp}")
     lines.append(SAFETY_DISCLAIMER_HE)
     return _truncate_telegram_text("\n".join(lines))
 

@@ -612,6 +612,131 @@ class StateManager:
                 result[snap.stream_id] = snap
         return result
 
+    def export_live_data(self) -> dict[str, object]:
+        """Export all persisted snapshots and stream lifecycle states as a compact JSON dict."""
+        with self._connect() as conn:
+            snap_rows = [dict(r) for r in conn.execute("SELECT * FROM stream_snapshots").fetchall()]
+            state_rows = [dict(r) for r in conn.execute("SELECT * FROM stream_alerts").fetchall()]
+        return {
+            "exported_at": datetime.now(timezone.utc).isoformat(),
+            "snapshots": snap_rows,
+            "states": state_rows,
+        }
+
+    def import_live_data(self, payload: dict[str, object]) -> int:
+        """Hydrate snapshots and stream lifecycle states from an exported JSON payload."""
+        snap_rows = payload.get("snapshots")
+        state_rows = payload.get("states")
+        loaded = 0
+        with self._connect() as conn:
+            if isinstance(snap_rows, list):
+                for row in snap_rows:
+                    if not isinstance(row, dict) or not row.get("stream_id"):
+                        continue
+                    conn.execute(
+                        """
+                        INSERT INTO stream_snapshots (
+                            stream_id, evaluated_at, should_alert, soil_state, soil_state_source,
+                            soil_moisture, antecedent_48h_mm, peak_mm_30m, peak_mm_60m,
+                            active_min_mm_30m, active_min_mm_60m, rss_active, rss_title,
+                            eta_earliest, eta_latest, stations_json,
+                            flow_m3s, water_level_cm, flow_measured_at, flow_station_name_he
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(stream_id) DO UPDATE SET
+                            evaluated_at = excluded.evaluated_at,
+                            should_alert = excluded.should_alert,
+                            soil_state = excluded.soil_state,
+                            soil_state_source = excluded.soil_state_source,
+                            soil_moisture = excluded.soil_moisture,
+                            antecedent_48h_mm = excluded.antecedent_48h_mm,
+                            peak_mm_30m = excluded.peak_mm_30m,
+                            peak_mm_60m = excluded.peak_mm_60m,
+                            active_min_mm_30m = excluded.active_min_mm_30m,
+                            active_min_mm_60m = excluded.active_min_mm_60m,
+                            rss_active = excluded.rss_active,
+                            rss_title = excluded.rss_title,
+                            eta_earliest = excluded.eta_earliest,
+                            eta_latest = excluded.eta_latest,
+                            stations_json = excluded.stations_json,
+                            flow_m3s = excluded.flow_m3s,
+                            water_level_cm = excluded.water_level_cm,
+                            flow_measured_at = excluded.flow_measured_at,
+                            flow_station_name_he = excluded.flow_station_name_he
+                        """,
+                        (
+                            str(row["stream_id"]),
+                            str(row.get("evaluated_at") or datetime.now(timezone.utc).isoformat()),
+                            int(bool(row.get("should_alert"))),
+                            str(row.get("soil_state") or SoilState.DRY.value),
+                            str(row.get("soil_state_source") or SoilStateSource.DRY.value),
+                            row.get("soil_moisture"),
+                            float(row.get("antecedent_48h_mm") or 0.0),
+                            float(row.get("peak_mm_30m") or 0.0),
+                            float(row.get("peak_mm_60m") or 0.0),
+                            float(row.get("active_min_mm_30m") or 0.0),
+                            float(row.get("active_min_mm_60m") or 0.0),
+                            int(bool(row.get("rss_active"))),
+                            row.get("rss_title"),
+                            row.get("eta_earliest"),
+                            row.get("eta_latest"),
+                            str(row.get("stations_json") or "[]"),
+                            row.get("flow_m3s"),
+                            row.get("water_level_cm"),
+                            row.get("flow_measured_at"),
+                            row.get("flow_station_name_he"),
+                        ),
+                    )
+                    loaded += 1
+
+            if isinstance(state_rows, list):
+                for row in state_rows:
+                    if not isinstance(row, dict) or not row.get("stream_id"):
+                        continue
+                    conn.execute(
+                        """
+                        INSERT INTO stream_alerts (
+                            stream_id, state, last_alert_at, alert_sent_at,
+                            peak_intensity_mm, peak_mm_30m, peak_mm_60m, severity,
+                            channel_message_id, admin_message_id,
+                            confirmed_at, confirmation_source, confirmed_flow_m3s,
+                            alert_count, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(stream_id) DO UPDATE SET
+                            state = excluded.state,
+                            last_alert_at = excluded.last_alert_at,
+                            alert_sent_at = excluded.alert_sent_at,
+                            peak_intensity_mm = excluded.peak_intensity_mm,
+                            peak_mm_30m = excluded.peak_mm_30m,
+                            peak_mm_60m = excluded.peak_mm_60m,
+                            severity = excluded.severity,
+                            channel_message_id = excluded.channel_message_id,
+                            admin_message_id = excluded.admin_message_id,
+                            confirmed_at = excluded.confirmed_at,
+                            confirmation_source = excluded.confirmation_source,
+                            confirmed_flow_m3s = excluded.confirmed_flow_m3s,
+                            alert_count = excluded.alert_count,
+                            updated_at = excluded.updated_at
+                        """,
+                        (
+                            str(row["stream_id"]),
+                            str(row.get("state") or StreamState.IDLE.value),
+                            row.get("last_alert_at"),
+                            row.get("alert_sent_at"),
+                            float(row.get("peak_intensity_mm") or 0.0),
+                            float(row.get("peak_mm_30m") or 0.0),
+                            float(row.get("peak_mm_60m") or 0.0),
+                            str(row.get("severity") or "unknown"),
+                            row.get("channel_message_id"),
+                            row.get("admin_message_id"),
+                            row.get("confirmed_at"),
+                            row.get("confirmation_source"),
+                            row.get("confirmed_flow_m3s"),
+                            int(row.get("alert_count") or 0),
+                            row.get("updated_at"),
+                        ),
+                    )
+        return loaded
+
     def reset(self, stream_id: Optional[str] = None) -> None:
         """Clear saved alert state for a specific stream or all streams."""
         with self._connect() as conn:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
 from pathlib import Path
@@ -20,6 +21,7 @@ from src.notifier import TelegramNotifier
 from src.runner import FirstWaveRunner, StreamRunOutcome
 from src.state import StateManager
 from src.verifier import FloodVerifier
+from src.webhook_app import app  # noqa: F401 - WSGI entrypoint for Vercel Python runtime
 
 
 def _configure_stdio_utf8() -> None:
@@ -127,6 +129,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--search",
         default=None,
         help="Filter string used with --list-stations (e.g. 'MAALE' or 'JERUSALEM')",
+    )
+    parser.add_argument(
+        "--export-snapshots",
+        type=Path,
+        default=None,
+        help="Export latest persisted snapshots and stream states to a JSON file after running",
     )
     return parser
 
@@ -288,6 +296,19 @@ def run_cycle(args: argparse.Namespace, settings: AppSettings) -> list[StreamRun
             stream_id=args.stream,
             dry_run=args.dry_run,
             include_radar=not args.no_radar,
+        )
+
+    if args.export_snapshots is not None:
+        args.export_snapshots.parent.mkdir(parents=True, exist_ok=True)
+        exported = state_manager.export_live_data()
+        args.export_snapshots.write_text(
+            json.dumps(exported, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        logging.getLogger(__name__).info(
+            "Exported %d live stream snapshots to %s",
+            len(exported.get("snapshots", [])),  # type: ignore[arg-type]
+            args.export_snapshots,
         )
 
     if args.dry_run:

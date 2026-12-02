@@ -426,3 +426,77 @@ def test_dashboard_renders_live_hydrometric_flow_and_403_short_circuits(tmp_path
     assert '82 ס"מ' in board
     assert "זרימה פעילה!" in board
 
+
+def test_vercel_wsgi_webhook_and_snapshot_export_import(tmp_path: Path) -> None:
+    """main.py exports top-level WSGI `app` that serves healthcheck and instant Telegram replies."""
+    import io
+
+    import main as root_main
+    from src.webhook_app import handle_telegram_update
+
+    assert callable(root_main.app)
+
+    # 1. Export & import snapshot round-trip between two SQLite DBs
+    registry = load_streams_config(Path("config/streams.yaml"))
+    src_state = StateManager(tmp_path / "src.db")
+    dst_state = StateManager(tmp_path / "dst.db")
+    now = datetime(2025, 11, 20, 12, 0, tzinfo=timezone.utc)
+    arugot = next(s for s in registry.streams if s.id == "nahal_arugot")
+    ev = evaluate_stream(
+        arugot,
+        {arugot.stations[0].station_id: generate_mock_rain_samples("dry_spike", now=now, station_index=0)},
+        soil_moisture=SoilMoistureData(timestamp=now, moisture_0_to_7cm=0.19),
+        now=now,
+    )
+    src_state.save_snapshot(ev)
+
+    exported = src_state.export_live_data()
+    loaded = dst_state.import_live_data(exported)
+    assert loaded == 1
+    imported_snap = dst_state.get_snapshot("nahal_arugot")
+    assert imported_snap is not None
+    assert imported_snap.soil_moisture_0_to_7cm == pytest.approx(0.19)
+
+    # 2. handle_telegram_update answers a Hebrew query instantly from imported snapshots
+    sent: list[dict] = []
+
+    def _tg_handler(req: httpx.Request) -> httpx.Response:
+        body = json.loads(req.content.decode("utf-8")) if req.content else {}
+        sent.append(body)
+        return httpx.Response(200, json={"ok": True, "result": {"message_id": 10}})
+
+    with httpx.Client(transport=httpx.MockTransport(_tg_handler)) as tg_http:
+        notifier = TelegramNotifier("TOKEN", "@chan", http_client=tg_http, max_retries=1)
+        res = handle_telegram_update(
+            {"update_id": 99, "message": {"chat": {"id": 123456}, "text": "מה המצב בנחל ערוגות?"}},
+            registry=registry,
+            state_manager=dst_state,
+            notifier=notifier,
+            sync_snapshots=False,
+        )
+        assert res["ok"] is True
+        assert res["query_handled"] is True
+        assert res["query_type"] == "stream"
+        assert len(sent) == 1
+        assert "נחל ערוגות" in sent[0]["text"]
+        assert "אגן" in sent[0]["text"]
+        assert "19%" in sent[0]["text"]
+
+    # 3. WSGI GET / returns 200 JSON healthcheck
+    captured_status: list[str] = []
+
+    def _start_resp(status: str, headers: list[tuple[str, str]]) -> None:
+        captured_status.append(status)
+
+    chunks = list(
+        root_main.app(
+            {"REQUEST_METHOD": "GET", "PATH_INFO": "/", "wsgi.input": io.BytesIO(b"")},
+            _start_resp,
+        )
+    )
+    assert captured_status[0].startswith("200")
+    health = json.loads(b"".join(chunks).decode("utf-8"))
+    assert health["ok"] is True
+    assert health["streams"] == len(registry.streams)
+
+

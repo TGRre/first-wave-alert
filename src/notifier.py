@@ -473,6 +473,11 @@ class TelegramNotifier:
                 timeout=req_timeout,
                 max_retries=self.max_retries,
             )
+            if response.status_code == 409:
+                logger.info(
+                    "Telegram webhook is active (HTTP 409 on getUpdates); skipping polling."
+                )
+                return []
             if response.status_code != 200:
                 logger.warning("Telegram getUpdates returned HTTP %s", response.status_code)
                 return []

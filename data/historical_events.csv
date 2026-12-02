@@ -1,7 +1,18 @@
 date,stream_id,actual_flood,actual_first_wave_time,notes
-2024-01-27,nahal_og,1,14:20,Sample event: convective winter burst over Ma'ale Adumim after dry week
-2024-02-15,nahal_og,1,09:45,Sample event: wet-soil flash flood following 24h antecedent rain
-2024-03-19,nahal_og,0,,Sample event: steady light drizzle across Jerusalem hills - no channel flow
-2024-11-25,nahal_og,1,16:10,Sample event: early-season intense storm over upper basin
-2025-01-12,nahal_og,0,,Sample event: brief passing shower - stayed dry at Nabi Musa bridge
-2025-02-06,nahal_og,1,11:30,Sample event: saturated watershed multi-cell rain event
+2022-12-26,nahal_og,1,,Dec 2022 Judean Desert storm (wet soil)
+2023-02-06,nahal_og,1,,Feb 2023 Judean Desert winter storm (wet soil)
+2024-01-27,nahal_og,1,,Jan 2024 Jerusalem/Judean Desert storm (wet soil)
+2024-12-30,nahal_og,1,,Dec 2024 winter storm (wet soil)
+2025-11-25,nahal_og,1,,Nov 2025 early winter convective burst
+2026-08-15,nahal_og,1,,Aug 2026 freak Ma'ale Adumim summer flood
+2026-10-27,nahal_og,1,,Oct 2026 extreme desert storm
+2026-11-07,nahal_og,1,,Nov 2026 Nahal Og documented flood (wet soil)
+2026-12-02,nahal_og,1,,Dec 2026 severe storm (19.4 mm / 30m)
+2025-01-12,nahal_og,0,,Light non-flood winter day (dry/no flood)
+2022-12-26,nahal_zin_ein_avdat,1,,Dec 2022 Ein Avdat upper waterfall (RTG video)
+2023-04-10,nahal_zin_ein_avdat,1,,Apr 2023 Passover Negev / Ein Avdat floods
+2025-11-25,nahal_zin_ein_avdat,1,,Nov 2025 Ein Avdat Ein Ma'arif flood (RTG video)
+2026-03-19,nahal_zin_ein_avdat,1,,Mar 2026 Rt 40/90 flood closures
+2026-10-27,nahal_zin_ein_avdat,1,,Oct 2026 extreme Negev/Arava floods
+2026-12-02,nahal_zin_ein_avdat,1,,Dec 2026 Rt 40 closed at Ein Avdat
+2025-01-12,nahal_zin_ein_avdat,0,,Dry winter day (no flood)

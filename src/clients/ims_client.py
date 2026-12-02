@@ -143,14 +143,22 @@ class IMSClient:
         *,
         start_utc: datetime,
         end_utc: datetime,
+        channel_id: Optional[int] = 1,
     ) -> dict[str, Any]:
-        """Fetch raw IMS Envista JSON payload for an explicit [start_utc, end_utc] range."""
+        """Fetch raw IMS Envista JSON payload for an explicit [start_utc, end_utc] range.
+
+        Defaults to channel_id=1 (Rain-only channel), which is ~15x smaller and faster than
+        fetching all meteorological channels. Pass channel_id=None to fetch all channels.
+        """
         local_start = _ensure_utc(start_utc).astimezone(ISRAEL_TZ)
         local_end = _ensure_utc(end_utc).astimezone(ISRAEL_TZ)
         from_date = local_start.strftime("%Y/%m/%d")
         to_date = (local_end + timedelta(days=1)).strftime("%Y/%m/%d")
 
-        url = f"{self.base_url}/stations/{station_id}/data"
+        if channel_id is not None:
+            url = f"{self.base_url}/stations/{station_id}/data/{channel_id}"
+        else:
+            url = f"{self.base_url}/stations/{station_id}/data"
         params = {"from": from_date, "to": to_date}
 
         response = request_with_retry(

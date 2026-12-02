@@ -174,13 +174,17 @@ def lookup_soil_moisture_at(
     if not series:
         return None
     ref_now = _ensure_utc(now)
-    latest_past: Optional[SoilMoistureData] = None
-    for record in series:
-        if record.timestamp <= ref_now:
-            latest_past = record
+    # Binary search on sorted timestamps for fast O(log N) backtest lookups
+    lo, hi = 0, len(series)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if series[mid].timestamp <= ref_now:
+            lo = mid + 1
         else:
-            break
-    return latest_past or series[0]
+            hi = mid
+    if lo == 0:
+        return series[0]
+    return series[lo - 1]
 
 
 def parse_open_meteo_soil_moisture(

@@ -27,18 +27,14 @@ from src.state import StateManager
 from src.verifier import FloodVerifier
 
 
-def test_all_eight_nationwide_streams_configured_with_metadata() -> None:
+def test_all_four_backtest_verified_streams_configured_with_metadata() -> None:
     registry = load_streams_config(Path("config/streams.yaml"))
     ids = [s.id for s in registry.streams]
     expected_ids = [
         "nahal_og",
         "nahal_saar",
         "nahal_kana",
-        "nahal_tirza",
-        "nahal_darga",
         "nahal_zin_ein_avdat",
-        "nahal_mamshit",
-        "nahal_ramon",
     ]
     assert ids == expected_ids
 
@@ -55,15 +51,13 @@ def test_match_stream_from_hebrew_and_english_queries() -> None:
     registry = load_streams_config(Path("config/streams.yaml"))
     streams = registry.streams
 
-    assert match_stream_from_query("nahal_darga", streams) is not None
-    assert match_stream_from_query("nahal_darga", streams).id == "nahal_darga"  # type: ignore[union-attr]
+    assert match_stream_from_query("nahal_og", streams) is not None
+    assert match_stream_from_query("nahal_og", streams).id == "nahal_og"  # type: ignore[union-attr]
     assert match_stream_from_query("מה המצב בעין עבדת?", streams).id == "nahal_zin_ein_avdat"  # type: ignore[union-attr]
-    assert match_stream_from_query("יש שיטפון בנחל דרגה?", streams).id == "nahal_darga"  # type: ignore[union-attr]
+    assert match_stream_from_query("יש שיטפון בנחל קנה?", streams).id == "nahal_kana"  # type: ignore[union-attr]
     assert match_stream_from_query("מפל סער", streams).id == "nahal_saar"  # type: ignore[union-attr]
-    assert match_stream_from_query("ממשית", streams).id == "nahal_mamshit"  # type: ignore[union-attr]
-    assert match_stream_from_query("מכתש רמון", streams).id == "nahal_ramon"  # type: ignore[union-attr]
-    assert match_stream_from_query("/status נחל תרצה", streams).id == "nahal_tirza"  # type: ignore[union-attr]
-    assert parse_status_callback("status:nahal_darga") == "nahal_darga"
+    assert match_stream_from_query("/status נחל אוג", streams).id == "nahal_og"  # type: ignore[union-attr]
+    assert parse_status_callback("status:nahal_kana") == "nahal_kana"
     assert parse_status_callback("status:all") == "all"
     assert parse_status_callback("confirm:nahal_og") is None
 
@@ -74,21 +68,22 @@ def test_snapshot_persistence_and_public_bot_queries(tmp_path: Path) -> None:
     state = StateManager(tmp_path / "state.db")
     now = datetime(2025, 11, 20, 12, 0, tzinfo=timezone.utc)
 
-    # Save a live snapshot for nahal_darga
-    darga = next(s for s in registry.streams if s.id == "nahal_darga")
+    # Save a live snapshot for nahal_zin_ein_avdat
+    zin = next(s for s in registry.streams if s.id == "nahal_zin_ein_avdat")
     samples = {
-        darga.stations[0].station_id: generate_mock_rain_samples("dry_spike", now=now, station_index=0),
-        darga.stations[1].station_id: [],
+        zin.stations[0].station_id: generate_mock_rain_samples("dry_spike", now=now, station_index=0),
+        zin.stations[1].station_id: [],
+        zin.stations[2].station_id: [],
     }
     ev = evaluate_stream(
-        darga,
+        zin,
         samples,
-        soil_moisture=SoilMoistureData(timestamp=now, moisture_0_to_7cm=0.19),
-        rss_warning=RSSWarning(active=True, matched_title="אזהרת שיטפונות במדבר יהודה"),
+        soil_moisture=SoilMoistureData(timestamp=now, moisture_0_to_7cm=0.14),
+        rss_warning=RSSWarning(active=True, matched_title="אזהרת שיטפונות בנגב"),
         now=now,
     )
     state.save_snapshot(ev)
-    snap = state.get_snapshot("nahal_darga")
+    snap = state.get_snapshot("nahal_zin_ein_avdat")
     assert snap is not None
     assert snap.peak_mm_30m == pytest.approx(10.8)
     assert snap.rss_active is True
@@ -108,7 +103,7 @@ def test_snapshot_persistence_and_public_bot_queries(tmp_path: Path) -> None:
             state_manager=state,
         )
 
-        # 1. Non-admin user sends /status -> gets menu with all 8 places
+        # 1. Non-admin user sends /status -> gets menu with all 4 kept places
         res_menu = handler.process_update(
             {"update_id": 10, "message": {"chat": {"id": 555000}, "text": "/status"}},
             now=now,
@@ -118,7 +113,7 @@ def test_snapshot_persistence_and_public_bot_queries(tmp_path: Path) -> None:
         assert menu_body["chat_id"] == "555000"
         assert menu_body["reply_markup"] == build_places_menu_keyboard(registry.streams)
 
-        # 2. Non-admin taps inline button status:nahal_darga -> gets detailed status card
+        # 2. Non-admin taps inline button status:nahal_zin_ein_avdat -> gets detailed status card
         res_stream = handler.process_update(
             {
                 "update_id": 11,
@@ -126,18 +121,18 @@ def test_snapshot_persistence_and_public_bot_queries(tmp_path: Path) -> None:
                     "id": "cb_public_1",
                     "from": {"id": 555000},
                     "message": {"message_id": 1, "chat": {"id": 555000}},
-                    "data": "status:nahal_darga",
+                    "data": "status:nahal_zin_ein_avdat",
                 },
             },
             now=now,
         )
         assert res_stream is not None and res_stream.query_type == "stream"
-        assert res_stream.stream_id == "nahal_darga"
+        assert res_stream.stream_id == "nahal_zin_ein_avdat"
         detail_msg = sent_payloads[-1][1]["text"]
-        assert "נחל דרגה" in detail_msg
+        assert "עין עבדת" in detail_msg
         assert "10.8" in detail_msg
-        assert "מצוקי דרגות" in detail_msg
-        assert "תצורת משאש" in detail_msg
+        assert "עין מעריף" in detail_msg
+        assert "קירטון" in detail_msg
 
         # 3. Group chat user taps status:all -> gets nationwide overview of all 8 places
         res_all = handler.process_update(

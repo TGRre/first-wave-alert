@@ -73,21 +73,21 @@ def test_dry_soil_triggers_on_heavy_spike(nahal_og: StreamConfig) -> None:
 
 
 def test_wet_soil_via_open_meteo_lowers_threshold(nahal_og: StreamConfig) -> None:
-    """Same 6.6 mm / 30m DOES trigger when Open-Meteo reports saturated soil (>= 0.25)."""
+    """Same 6.6 mm / 30m DOES trigger when Open-Meteo reports saturated soil (>= 0.15)."""
     now = datetime(2025, 11, 20, 12, 0, tzinfo=timezone.utc)
     samples = {
         nahal_og.stations[0].station_id: _make_series(now, [(20, 2.1), (10, 2.5), (0, 2.0)]),
         nahal_og.stations[1].station_id: [],
     }
-    wet_moisture = SoilMoistureData(timestamp=now, moisture_0_to_7cm=0.31)
+    wet_moisture = SoilMoistureData(timestamp=now, moisture_0_to_7cm=0.20)
 
     ev = evaluate_stream(nahal_og, samples, soil_moisture=wet_moisture, now=now)
     assert ev.soil_state == SoilState.WET
     assert ev.soil_state_source == SoilStateSource.OPEN_METEO
-    assert ev.active_min_mm_30m == 5.0
-    assert ev.active_min_mm_60m == 8.0
+    assert ev.active_min_mm_30m == 4.4
+    assert ev.active_min_mm_60m == 6.8
     assert ev.should_alert is True
-    assert ev.soil_moisture_0_to_7cm == pytest.approx(0.31)
+    assert ev.soil_moisture_0_to_7cm == pytest.approx(0.20)
 
 
 def test_wet_soil_48h_fallback_when_open_meteo_unavailable(nahal_og: StreamConfig) -> None:

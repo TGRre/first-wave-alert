@@ -22,18 +22,18 @@ def test_load_nahal_og_production_config() -> None:
     assert og.name_he == "נחל אוג"
     assert "נבי מוסא" in og.observation_point_name
     assert og.watershed_center.lat == pytest.approx(31.78, abs=0.05)
-    assert og.watershed_center.lon == pytest.approx(35.30, abs=0.05)
+    assert og.watershed_center.lon == pytest.approx(35.36, abs=0.05)
     assert og.watershed_center.radar_zoom in (10, 11)
     assert len(og.stations) == 2
     assert og.stations[0].eta_minutes_min == 45
     assert og.stations[0].eta_minutes_max == 90
     assert og.stations[1].eta_minutes_min == 90
     assert og.stations[1].eta_minutes_max == 150
-    assert og.thresholds.dry_soil.min_mm_30m == 8.0
-    assert og.thresholds.dry_soil.min_mm_60m == 12.0
-    assert og.thresholds.wet_soil.min_mm_30m == 5.0
-    assert og.thresholds.wet_soil.min_mm_60m == 8.0
-    assert og.thresholds.soil_moisture_wet_threshold == 0.25
+    assert og.thresholds.dry_soil.min_mm_30m == 7.5
+    assert og.thresholds.dry_soil.min_mm_60m == 11.0
+    assert og.thresholds.wet_soil.min_mm_30m == 4.4
+    assert og.thresholds.wet_soil.min_mm_60m == 6.8
+    assert og.thresholds.soil_moisture_wet_threshold == 0.15
     assert og.thresholds.soil_saturation_48h_mm == 10.0
     assert og.cooldown_minutes == 180
 

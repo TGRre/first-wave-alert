@@ -221,8 +221,13 @@ def generate_mock_historical_event_data(
                 for i in range(start_d, min(total_slots, start_d + 36)):
                     values[i] = 0.40 if st_idx == 0 else 0.30
             else:
-                # Brief passing light shower (3.4 mm / 30m, well below dry & wet thresholds)
-                shower = [0.2, 0.4, 0.6, 1.1, 1.3, 1.0] if st_idx == 0 else [0.1, 0.2, 0.3, 0.5, 0.6, 0.4]
+                # Brief passing light shower (~40% of dry threshold, stays below both dry & wet)
+                scale = max(0.3, stream.thresholds.wet_soil.min_mm_30m / 6.0)
+                shower = (
+                    [round(v * scale, 2) for v in (0.1, 0.2, 0.3, 0.6, 0.7, 0.6)]
+                    if st_idx == 0
+                    else [round(v * scale, 2) for v in (0.1, 0.1, 0.2, 0.3, 0.4, 0.3)]
+                )
                 start_s = max(0, burst_idx - len(shower) + 1)
                 for offset, mm in enumerate(shower):
                     values[start_s + offset] = mm
@@ -234,7 +239,11 @@ def generate_mock_historical_event_data(
         ]
 
     # Hourly Open-Meteo soil moisture across the 72h window
-    base_moisture = 0.31 if is_wet_case else 0.14
+    base_moisture = (
+        round(stream.thresholds.soil_moisture_wet_threshold + 0.06, 3)
+        if is_wet_case
+        else round(stream.thresholds.soil_moisture_wet_threshold * 0.4, 3)
+    )
     soil_series: list[SoilMoistureData] = []
     for hour in range(73):
         ts = fetch_start_utc + timedelta(hours=hour)

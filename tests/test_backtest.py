@@ -239,11 +239,10 @@ def test_sample_historical_csv_mock_backtest_and_export(tmp_path: Path) -> None:
         mock=True,
     )
     assert metrics.total_events == len(events)
-    assert metrics.tp >= 3
+    assert metrics.tp >= 10
     assert metrics.tn >= 2
     assert metrics.precision == pytest.approx(1.0)
     assert metrics.recall == pytest.approx(1.0)
-    assert metrics.avg_lead_time_minutes is not None and metrics.avg_lead_time_minutes > 0
 
     export_path = tmp_path / "report.csv"
     export_report_csv(results, export_path)

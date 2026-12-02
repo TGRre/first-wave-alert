@@ -9,7 +9,11 @@ from typing import Optional
 
 from src.analyzer import evaluate_stream
 from src.bot_callbacks import AdminCallbackHandler, CallbackActionResult
-from src.bot_queries import PlaceQueryHandler, QueryActionResult
+from src.bot_queries import (
+    PlaceQueryHandler,
+    QueryActionResult,
+    format_channel_dashboard,
+)
 from src.clients.ims_client import IMSClient
 from src.clients.ims_rss_client import IMSRSSClient
 from src.clients.open_meteo_client import OpenMeteoClient
@@ -92,6 +96,7 @@ class FirstWaveRunner:
         self.query_handler = query_handler
         self.last_callback_results: list[CallbackActionResult] = []
         self.last_query_results: list[QueryActionResult] = []
+        self.last_dashboard_delivery: Optional[DeliveryResult] = None
 
     def evaluate_and_save_snapshot(
         self,
@@ -135,9 +140,10 @@ class FirstWaveRunner:
         dry_run: bool = False,
         include_radar: bool = True,
         poll_callbacks: Optional[bool] = None,
+        update_dashboard: bool = True,
         now: Optional[datetime] = None,
     ) -> list[StreamRunOutcome]:
-        """Run one complete check, verification, and Telegram query cycle."""
+        """Run one complete check, verification, dashboard update, and Telegram query cycle."""
         ref_now = now or datetime.now(timezone.utc)
         self.ims_rss_client.clear_cache()
 
@@ -147,6 +153,7 @@ class FirstWaveRunner:
         max_update_id: Optional[int] = None
         self.last_callback_results = []
         self.last_query_results = []
+        self.last_dashboard_delivery = None
 
         if should_poll and self.callback_handler is not None:
             pending_updates, max_update_id = self.callback_handler.fetch_pending_updates()
@@ -199,7 +206,73 @@ class FirstWaveRunner:
         if should_poll and self.callback_handler is not None:
             self.callback_handler.commit_update_offset(max_update_id)
 
+        # Update the silent live pinned channel dashboard when evaluating all streams
+        if (
+            update_dashboard
+            and stream_id is None
+            and not dry_run
+            and self.notifier.bot_token
+            and self.notifier.channel_id
+        ):
+            self._update_channel_dashboard(ref_now=ref_now, dry_run=dry_run)
+
         return outcomes
+
+    def _update_channel_dashboard(
+        self,
+        *,
+        ref_now: datetime,
+        dry_run: bool = False,
+    ) -> None:
+        """Silently edit (or post & pin once) the live nationwide dashboard in the channel."""
+        states = {
+            s.id: self.state_manager.get_stream_state(s.id)
+            for s in self.registry.streams
+        }
+        snapshots = self.state_manager.get_all_snapshots()
+        dashboard_text = format_channel_dashboard(
+            self.registry.streams,
+            states,
+            snapshots,
+            updated_at=ref_now,
+            tz_name=self.settings.timezone,
+        )
+
+        existing_raw = self.state_manager.get_meta("channel_dashboard_message_id")
+        existing_id: Optional[int] = None
+        if existing_raw:
+            try:
+                existing_id = int(existing_raw)
+            except ValueError:
+                existing_id = None
+
+        cached_username = self.state_manager.get_meta("bot_username")
+        delivery = self.notifier.upsert_channel_dashboard(
+            dashboard_text,
+            existing_message_id=existing_id,
+            bot_username=cached_username,
+            dry_run=dry_run,
+        )
+        self.last_dashboard_delivery = delivery
+
+        if delivery.delivered and delivery.message_id is not None:
+            if existing_id != delivery.message_id:
+                self.state_manager.set_meta(
+                    "channel_dashboard_message_id",
+                    str(delivery.message_id),
+                )
+            if not cached_username and self.notifier._cached_bot_username:
+                self.state_manager.set_meta(
+                    "bot_username",
+                    self.notifier._cached_bot_username,
+                )
+            logger.info(
+                "Updated live channel dashboard via %s (message_id=%s)",
+                delivery.method,
+                delivery.message_id,
+            )
+        elif not delivery.delivered:
+            logger.warning("Channel dashboard update failed: %s", delivery.error)
 
     def _process_stream(
         self,

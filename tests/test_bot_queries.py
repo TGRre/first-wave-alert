@@ -230,3 +230,75 @@ def test_runner_answers_queued_public_queries_with_fresh_snapshots(tmp_path: Pat
         assert sent_messages[0]["chat_id"] == "444222"
         assert "נחל אוג" in sent_messages[0]["text"]
         assert "1.3" in sent_messages[0]["text"]  # fresh snapshot peak_30m (1.26 -> 1.3)
+
+
+def test_live_pinned_channel_dashboard_posts_once_then_edits_silently(tmp_path: Path) -> None:
+    """First full run posts & pins dashboard silently; second run edits the same message ID."""
+    registry = load_streams_config(Path("config/streams.yaml"))
+    settings = AppSettings(
+        state_db_path=tmp_path / "state.db",
+        events_log_path=tmp_path / "events_log.csv",
+        output_dir=tmp_path / "output",
+    )
+    state = StateManager(settings.state_db_path)
+    t0 = datetime(2025, 11, 20, 12, 0, tzinfo=timezone.utc)
+    calls: list[tuple[str, dict]] = []
+
+    def _tg_handler(req: httpx.Request) -> httpx.Response:
+        path = req.url.path
+        body = json.loads(req.content.decode("utf-8")) if req.content else {}
+        calls.append((path, body))
+        if path.endswith("/getMe"):
+            return httpx.Response(200, json={"ok": True, "result": {"username": "FirstWave11Bot"}})
+        if path.endswith("/sendMessage"):
+            return httpx.Response(200, json={"ok": True, "result": {"message_id": 777}})
+        if path.endswith("/pinChatMessage"):
+            return httpx.Response(200, json={"ok": True, "result": True})
+        if path.endswith("/editMessageText"):
+            return httpx.Response(200, json={"ok": True, "result": {"message_id": 777}})
+        return httpx.Response(200, json={"ok": True, "result": []})
+
+    offline_503 = httpx.MockTransport(lambda req: httpx.Response(503))
+
+    with (
+        httpx.Client(transport=offline_503) as offline_http,
+        httpx.Client(transport=httpx.MockTransport(_tg_handler)) as tg_http,
+    ):
+        notifier = TelegramNotifier("TOKEN", "@flood_channel", http_client=tg_http, max_retries=1)
+        runner = FirstWaveRunner(
+            registry=registry,
+            settings=settings,
+            ims_client=IMSClient(mock_scenario="slow_drizzle_no_alert"),
+            open_meteo_client=OpenMeteoClient(http_client=offline_http, max_retries=1),
+            ims_rss_client=IMSRSSClient(feed_urls=("https://example.test/rss",), http_client=offline_http, max_retries=1),
+            rainviewer_client=RainViewerClient(http_client=offline_http, max_retries=1),
+            state_manager=state,
+            notifier=notifier,
+        )
+
+        # Pass 1: posts silent dashboard (message_id=777) and pins it silently
+        runner.run_once(dry_run=False, include_radar=False, now=t0)
+        assert runner.last_dashboard_delivery is not None
+        assert runner.last_dashboard_delivery.method == "sendMessage"
+        assert runner.last_dashboard_delivery.message_id == 777
+        assert state.get_meta("channel_dashboard_message_id") == "777"
+        assert state.get_meta("bot_username") == "FirstWave11Bot"
+
+        send_calls = [b for p, b in calls if p.endswith("/sendMessage")]
+        pin_calls = [b for p, b in calls if p.endswith("/pinChatMessage")]
+        assert len(send_calls) == 1
+        assert send_calls[0]["disable_notification"] is True
+        assert "FirstWave11Bot?start=status" in json.dumps(send_calls[0]["reply_markup"])
+        assert len(pin_calls) == 1
+        assert pin_calls[0]["message_id"] == 777
+        assert pin_calls[0]["disable_notification"] is True
+
+        # Pass 2: edits message_id=777 silently (NO new sendMessage or pinChatMessage!)
+        runner.run_once(dry_run=False, include_radar=False, now=t0)
+        assert runner.last_dashboard_delivery is not None
+        assert runner.last_dashboard_delivery.method == "editMessageText"
+        assert runner.last_dashboard_delivery.message_id == 777
+        assert len([b for p, b in calls if p.endswith("/sendMessage")]) == 1
+        edit_calls = [b for p, b in calls if p.endswith("/editMessageText")]
+        assert len(edit_calls) == 1
+        assert edit_calls[0]["message_id"] == 777

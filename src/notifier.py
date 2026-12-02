@@ -215,6 +215,7 @@ class TelegramNotifier:
         self.max_retries = max_retries
         self._owns_client = http_client is None
         self._client = http_client or build_http_client(timeout=timeout)
+        self._cached_bot_username: Optional[str] = None
 
     def close(self) -> None:
         if self._owns_client:
@@ -517,6 +518,195 @@ class TelegramNotifier:
             logger.warning("Telegram answerCallbackQuery failed: %s", exc)
             return False
 
+    def get_bot_username(self) -> Optional[str]:
+        """Query Telegram getMe once and cache the bot's @username (without '@')."""
+        if self._cached_bot_username:
+            return self._cached_bot_username
+        if not self.bot_token:
+            return None
+
+        url = f"{self.api_base}/bot{self.bot_token}/getMe"
+        try:
+            response = request_with_retry(
+                self._client,
+                "GET",
+                url,
+                max_retries=1,
+            )
+            if response.status_code == 200:
+                body = response.json()
+                if body.get("ok") and isinstance(body.get("result"), dict):
+                    username = body["result"].get("username")
+                    if username:
+                        self._cached_bot_username = str(username).lstrip("@")
+                        return self._cached_bot_username
+        except Exception as exc:
+            logger.debug("Telegram getMe lookup failed: %s", exc)
+        return None
+
+    def edit_message_text(
+        self,
+        chat_id: str | int,
+        message_id: int,
+        text: str,
+        *,
+        reply_markup: Optional[dict[str, Any]] = None,
+    ) -> tuple[bool, Optional[str]]:
+        """Edit an existing Telegram message text (treats 'message is not modified' as success)."""
+        if not self.bot_token:
+            return False, "BOT_TOKEN not set"
+
+        url = f"{self.api_base}/bot{self.bot_token}/editMessageText"
+        payload: dict[str, Any] = {
+            "chat_id": chat_id,
+            "message_id": message_id,
+            "text": text,
+            "parse_mode": "HTML",
+            "disable_web_page_preview": True,
+        }
+        if reply_markup is not None:
+            payload["reply_markup"] = reply_markup
+
+        try:
+            response = request_with_retry(
+                self._client,
+                "POST",
+                url,
+                json=payload,
+                max_retries=self.max_retries,
+            )
+            body = response.json() if response.content else {}
+            if response.status_code == 200 and body.get("ok"):
+                return True, None
+            desc = str(body.get("description", f"HTTP {response.status_code}"))
+            if "message is not modified" in desc.lower():
+                return True, None
+            return False, desc
+        except Exception as exc:
+            return False, str(exc)
+
+    def pin_chat_message(
+        self,
+        chat_id: str | int,
+        message_id: int,
+        *,
+        disable_notification: bool = True,
+    ) -> bool:
+        """Silently pin a message in a channel/chat."""
+        if not self.bot_token:
+            return False
+
+        url = f"{self.api_base}/bot{self.bot_token}/pinChatMessage"
+        try:
+            response = request_with_retry(
+                self._client,
+                "POST",
+                url,
+                json={
+                    "chat_id": chat_id,
+                    "message_id": message_id,
+                    "disable_notification": disable_notification,
+                },
+                max_retries=1,
+            )
+            return response.status_code == 200 and bool(response.json().get("ok"))
+        except Exception as exc:
+            logger.warning("Failed to pin dashboard message %s: %s", message_id, exc)
+            return False
+
+    def upsert_channel_dashboard(
+        self,
+        text: str,
+        *,
+        existing_message_id: Optional[int] = None,
+        bot_username: Optional[str] = None,
+        dry_run: bool = False,
+    ) -> DeliveryResult:
+        """Silently edit the pinned live channel dashboard, or post & pin it if absent."""
+        resolved_username = (bot_username or "").lstrip("@") or (
+            None if dry_run else self.get_bot_username()
+        )
+        reply_markup: Optional[dict[str, Any]] = None
+        if resolved_username:
+            reply_markup = {
+                "inline_keyboard": [
+                    [
+                        {
+                            "text": "🔍 פירוט תחנות ושאילתות אצל הבוט",
+                            "url": f"https://t.me/{resolved_username}?start=status",
+                        }
+                    ]
+                ]
+            }
+
+        if dry_run:
+            return DeliveryResult(
+                delivered=True,
+                method="dry_run",
+                message_text=text,
+                message_id=existing_message_id,
+            )
+
+        if not self.bot_token or not self.channel_id:
+            return DeliveryResult(
+                delivered=False,
+                method="failed",
+                message_text=text,
+                error="BOT_TOKEN and TELEGRAM_CHANNEL_ID must be set to update channel dashboard.",
+            )
+
+        if existing_message_id is not None:
+            ok, edit_err = self.edit_message_text(
+                self.channel_id,
+                existing_message_id,
+                text,
+                reply_markup=reply_markup,
+            )
+            if ok:
+                return DeliveryResult(
+                    delivered=True,
+                    method="editMessageText",
+                    message_text=text,
+                    message_id=existing_message_id,
+                )
+            logger.warning(
+                "Could not edit existing channel dashboard message %s (%s); posting a fresh pinned dashboard.",
+                existing_message_id,
+                edit_err,
+            )
+
+        ok, msg_id, err = self._send_message(
+            self.channel_id,
+            text,
+            reply_markup=reply_markup,
+            disable_notification=True,
+        )
+        if ok:
+            if msg_id is not None:
+                pinned = self.pin_chat_message(
+                    self.channel_id,
+                    msg_id,
+                    disable_notification=True,
+                )
+                if not pinned:
+                    logger.warning(
+                        "Dashboard message %s posted, but bot lacked permission to pin it automatically.",
+                        msg_id,
+                    )
+            return DeliveryResult(
+                delivered=True,
+                method="sendMessage",
+                message_text=text,
+                message_id=msg_id,
+            )
+
+        return DeliveryResult(
+            delivered=False,
+            method="failed",
+            message_text=text,
+            error=err,
+        )
+
     def clear_inline_keyboard(
         self,
         chat_id: str | int,
@@ -579,6 +769,7 @@ class TelegramNotifier:
         *,
         reply_to_message_id: Optional[int] = None,
         reply_markup: Optional[dict[str, Any]] = None,
+        disable_notification: bool = False,
     ) -> tuple[bool, Optional[int], Optional[str]]:
         url = f"{self.api_base}/bot{self.bot_token}/sendMessage"
         payload: dict[str, Any] = {
@@ -587,6 +778,8 @@ class TelegramNotifier:
             "parse_mode": "HTML",
             "disable_web_page_preview": True,
         }
+        if disable_notification:
+            payload["disable_notification"] = True
         if reply_to_message_id is not None:
             payload["reply_to_message_id"] = reply_to_message_id
             payload["allow_sending_without_reply"] = True

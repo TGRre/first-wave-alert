@@ -239,6 +239,49 @@ def format_all_places_summary(
     return "\n".join(lines)
 
 
+def format_channel_dashboard(
+    streams: list[StreamConfig],
+    states: dict[str, StreamStateRecord],
+    snapshots: dict[str, StreamSnapshot],
+    *,
+    updated_at: datetime,
+    tz_name: str = "Asia/Jerusalem",
+) -> str:
+    """Format the live auto-updating pinned channel status board (edited silently every 10m)."""
+    local_tz = ZoneInfo(tz_name)
+    stamp = _ensure_utc(updated_at).astimezone(local_tz).strftime("%d/%m/%Y %H:%M")
+    lines: list[str] = [
+        f"📡 <b>לוח מצב חי — מוקדי שיטפונות לרכב פרטי ({len(streams)} מקומות)</b>",
+        "<i>הודעה זו מתעדכנת אוטומטית כל 10 דקות ללא התראות ספאם.</i>",
+        "",
+    ]
+
+    for stream in streams:
+        rec = states.get(stream.id, StreamStateRecord(stream_id=stream.id))
+        snap = snapshots.get(stream.id)
+        badge = _status_badge(rec, snap)
+        region = f" ({html.escape(stream.region_he)})" if stream.region_he else ""
+        lines.append(f"<b>{html.escape(stream.name_he)}</b>{region} — {badge}")
+        if snap is not None:
+            rss_str = " | 🏛️ אזהרת השמ\"ט" if snap.rss_active else ""
+            lines.append(
+                f"  🌧️ 30ד': <b>{snap.peak_mm_30m:.1f}</b>/{snap.active_min_mm_30m:.1f} מ\"מ | "
+                f"60ד': <b>{snap.peak_mm_60m:.1f}</b>/{snap.active_min_mm_60m:.1f} מ\"מ | "
+                f"🌱 {snap.soil_state.value} (48ש': {snap.antecedent_48h_mm:.0f} מ\"מ){rss_str}"
+            )
+            if snap.eta_earliest and snap.eta_latest:
+                e1 = snap.eta_earliest.astimezone(local_tz).strftime("%H:%M")
+                e2 = snap.eta_latest.astimezone(local_tz).strftime("%H:%M")
+                lines.append(f"  ⏱️ חלון הגעה משוער: <b>{e1} – {e2}</b>")
+        else:
+            lines.append("  ⏳ ממתין למדידה ראשונה...")
+
+    lines.append("")
+    lines.append(f"🕒 <b>עודכן (שעון ישראל):</b> {stamp}")
+    lines.append(SAFETY_DISCLAIMER_HE)
+    return "\n".join(lines)
+
+
 def match_stream_from_query(
     query_text: str,
     streams: list[StreamConfig],

@@ -1,9 +1,7 @@
 name: First Wave Alert Monitor
 
 on:
-  schedule:
-    # Run every 10 minutes (UTC)
-    - cron: "*/10 * * * *"
+  # Triggered every 10 minutes via external cron-job.org (and manual runs)
   workflow_dispatch:
     inputs:
       dry_run:

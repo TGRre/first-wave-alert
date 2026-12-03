@@ -169,8 +169,7 @@ streams:
   basin_he: 'אגן נחל צין (GovMap #55)'
   basin_area_km2: 1357.6
   observation_point_name: חניון עין עבדת העליון — מרפסת תצפית עין מעריף
-  access_he: 'כביש 40 (7 ק"מ דרומית לשדה בוקר) — כביש גישה וחניון סלולים עד מרפסת התצפית על המפל (רכב פרטי). טיפ מדריך: גם "מרפסת נחל צין" (כביש
-    90, 10 ק"מ דרומית לצומת הערבה) נגישה לרכב פרטי עד מבנה מקורות + 1.5 ק"מ הליכה (ההמשך 4x4 בלבד)'
+  access_he: 'כביש 40 (7 ק"מ דרומית לשדה בוקר) — כביש גישה וחניון סלולים עד מרפסת התצפית על המפל (רכב פרטי). טיפ מדריך: גם "מרפסת נחל צין" (כביש 90, 10 ק"מ דרומית לצומת הערבה) נגישה לרכב פרטי עד מבנה מקורות + 1.5 ק"מ הליכה (ההמשך 4x4 בלבד)'
   geology_he: קירטון לבן וצור (רמת עבדת) + קרום לס אטום -> נאטם במהירות בגשם ומייצר מפל שיטפון עוצמתי
   watershed_center:
     lat: 30.8175
@@ -249,7 +248,7 @@ streams:
     eta_minutes_max: 60
     rain_channel_id: 1
   - station_id: 348
-    name_he: Dafna 20191106
+    name_he: דפנה
     weight: 0.9
     eta_minutes_min: 20
     eta_minutes_max: 70
@@ -299,7 +298,7 @@ streams:
     eta_minutes_max: 55
     rain_channel_id: 1
   - station_id: 348
-    name_he: Dafna 20191106
+    name_he: דפנה
     weight: 0.9
     eta_minutes_min: 20
     eta_minutes_max: 60
@@ -349,7 +348,7 @@ streams:
     eta_minutes_max: 60
     rain_channel_id: 1
   - station_id: 348
-    name_he: Dafna 20191106
+    name_he: דפנה
     weight: 0.9
     eta_minutes_min: 20
     eta_minutes_max: 65
@@ -393,13 +392,13 @@ streams:
   - Upper Galilee
   stations:
   - station_id: 202
-    name_he: Kefar Blum
+    name_he: כפר בלום
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 60
     rain_channel_id: 1
   - station_id: 348
-    name_he: Dafna 20191106
+    name_he: דפנה
     weight: 1.0
     eta_minutes_min: 40
     eta_minutes_max: 105
@@ -449,19 +448,19 @@ streams:
   - Upper Galilee
   stations:
   - station_id: 6
-    name_he: Bet Zayda
+    name_he: בית צידה
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 60
     rain_channel_id: 1
   - station_id: 227
-    name_he: Gamla
+    name_he: גמלא
     weight: 1.0
     eta_minutes_min: 40
     eta_minutes_max: 105
     rain_channel_id: 1
   - station_id: 2
-    name_he: Avne Etan
+    name_he: אבני איתן
     weight: 1.0
     eta_minutes_min: 60
     eta_minutes_max: 140
@@ -505,19 +504,19 @@ streams:
   - Upper Galilee
   stations:
   - station_id: 6
-    name_he: Bet Zayda
+    name_he: בית צידה
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 55
     rain_channel_id: 1
   - station_id: 227
-    name_he: Gamla
+    name_he: גמלא
     weight: 1.0
     eta_minutes_min: 35
     eta_minutes_max: 95
     rain_channel_id: 1
   - station_id: 2
-    name_he: Avne Etan
+    name_he: אבני איתן
     weight: 1.0
     eta_minutes_min: 55
     eta_minutes_max: 135
@@ -561,19 +560,19 @@ streams:
   - Upper Galilee
   stations:
   - station_id: 6
-    name_he: Bet Zayda
+    name_he: בית צידה
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 55
     rain_channel_id: 1
   - station_id: 227
-    name_he: Gamla
+    name_he: גמלא
     weight: 1.0
     eta_minutes_min: 35
     eta_minutes_max: 95
     rain_channel_id: 1
   - station_id: 2
-    name_he: Avne Etan
+    name_he: אבני איתן
     weight: 1.0
     eta_minutes_min: 50
     eta_minutes_max: 125
@@ -617,19 +616,19 @@ streams:
   - Upper Galilee
   stations:
   - station_id: 6
-    name_he: Bet Zayda
+    name_he: בית צידה
     weight: 1.0
     eta_minutes_min: 25
     eta_minutes_max: 75
     rain_channel_id: 1
   - station_id: 2
-    name_he: Avne Etan
+    name_he: אבני איתן
     weight: 1.0
     eta_minutes_min: 40
     eta_minutes_max: 105
     rain_channel_id: 1
   - station_id: 227
-    name_he: Gamla
+    name_he: גמלא
     weight: 1.0
     eta_minutes_min: 50
     eta_minutes_max: 125
@@ -673,19 +672,19 @@ streams:
   - Upper Galilee
   stations:
   - station_id: 353
-    name_he: Ayyelet Hashahar
+    name_he: איילת השחר
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 70
     rain_channel_id: 1
   - station_id: 202
-    name_he: Kefar Blum
+    name_he: כפר בלום
     weight: 1.0
     eta_minutes_min: 60
     eta_minutes_max: 140
     rain_channel_id: 1
   - station_id: 348
-    name_he: Dafna 20191106
+    name_he: דפנה
     weight: 1.0
     eta_minutes_min: 85
     eta_minutes_max: 175
@@ -734,13 +733,13 @@ streams:
     eta_minutes_max: 65
     rain_channel_id: 1
   - station_id: 348
-    name_he: Dafna 20191106
+    name_he: דפנה
     weight: 1.0
     eta_minutes_min: 25
     eta_minutes_max: 75
     rain_channel_id: 1
   - station_id: 202
-    name_he: Kefar Blum
+    name_he: כפר בלום
     weight: 1.0
     eta_minutes_min: 50
     eta_minutes_max: 125
@@ -783,13 +782,13 @@ streams:
   - Galilee
   stations:
   - station_id: 202
-    name_he: Kefar Blum
+    name_he: כפר בלום
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 60
     rain_channel_id: 1
   - station_id: 348
-    name_he: Dafna 20191106
+    name_he: דפנה
     weight: 1.0
     eta_minutes_min: 35
     eta_minutes_max: 95
@@ -838,19 +837,19 @@ streams:
   - Galilee
   stations:
   - station_id: 353
-    name_he: Ayyelet Hashahar
+    name_he: איילת השחר
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 55
     rain_channel_id: 1
   - station_id: 202
-    name_he: Kefar Blum
+    name_he: כפר בלום
     weight: 1.0
     eta_minutes_min: 60
     eta_minutes_max: 145
     rain_channel_id: 1
   - station_id: 348
-    name_he: Dafna 20191106
+    name_he: דפנה
     weight: 1.0
     eta_minutes_min: 85
     eta_minutes_max: 175
@@ -893,19 +892,19 @@ streams:
   - Galilee
   stations:
   - station_id: 353
-    name_he: Ayyelet Hashahar
+    name_he: איילת השחר
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 55
     rain_channel_id: 1
   - station_id: 202
-    name_he: Kefar Blum
+    name_he: כפר בלום
     weight: 1.0
     eta_minutes_min: 70
     eta_minutes_max: 160
     rain_channel_id: 1
   - station_id: 348
-    name_he: Dafna 20191106
+    name_he: דפנה
     weight: 1.0
     eta_minutes_min: 95
     eta_minutes_max: 185
@@ -948,19 +947,19 @@ streams:
   - Galilee
   stations:
   - station_id: 233
-    name_he: Kefar Nahum
+    name_he: כפר נחום
     weight: 1.0
     eta_minutes_min: 25
     eta_minutes_max: 75
     rain_channel_id: 1
   - station_id: 123
-    name_he: Ammiad
+    name_he: עמיעד
     weight: 1.0
     eta_minutes_min: 25
     eta_minutes_max: 80
     rain_channel_id: 1
   - station_id: 502
-    name_he: Tiberias
+    name_he: טבריה
     weight: 1.0
     eta_minutes_min: 40
     eta_minutes_max: 105
@@ -1003,19 +1002,19 @@ streams:
   - Galilee
   stations:
   - station_id: 233
-    name_he: Kefar Nahum
+    name_he: כפר נחום
     weight: 1.0
     eta_minutes_min: 30
     eta_minutes_max: 85
     rain_channel_id: 1
   - station_id: 123
-    name_he: Ammiad
+    name_he: עמיעד
     weight: 1.0
     eta_minutes_min: 30
     eta_minutes_max: 85
     rain_channel_id: 1
   - station_id: 502
-    name_he: Tiberias
+    name_he: טבריה
     weight: 1.0
     eta_minutes_min: 35
     eta_minutes_max: 95
@@ -1058,13 +1057,13 @@ streams:
   - Galilee
   stations:
   - station_id: 106
-    name_he: Rosh Haniqra
+    name_he: ראש הנקרה
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 60
     rain_channel_id: 1
   - station_id: 343
-    name_he: נתיב הל"ה
+    name_he: שבי ציון
     weight: 0.9
     eta_minutes_min: 30
     eta_minutes_max: 85
@@ -1107,13 +1106,13 @@ streams:
   - Galilee
   stations:
   - station_id: 343
-    name_he: נתיב הל"ה
+    name_he: שבי ציון
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 65
     rain_channel_id: 1
   - station_id: 106
-    name_he: Rosh Haniqra
+    name_he: ראש הנקרה
     weight: 0.9
     eta_minutes_min: 35
     eta_minutes_max: 95
@@ -1156,19 +1155,19 @@ streams:
   - Galilee
   stations:
   - station_id: 343
-    name_he: נתיב הל"ה
+    name_he: שבי ציון
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 55
     rain_channel_id: 1
   - station_id: 269
-    name_he: בית צידה
+    name_he: חרשים
     weight: 1.0
     eta_minutes_min: 90
     eta_minutes_max: 180
     rain_channel_id: 1
   - station_id: 106
-    name_he: Rosh Haniqra
+    name_he: ראש הנקרה
     weight: 0.9
     eta_minutes_min: 45
     eta_minutes_max: 115
@@ -1211,19 +1210,19 @@ streams:
   - Galilee
   stations:
   - station_id: 78
-    name_he: Afeq
+    name_he: אפק
     weight: 1.0
     eta_minutes_min: 35
     eta_minutes_max: 95
     rain_channel_id: 1
   - station_id: 205
-    name_he: אילון
+    name_he: אשחר
     weight: 1.0
     eta_minutes_min: 45
     eta_minutes_max: 115
     rain_channel_id: 1
   - station_id: 99
-    name_he: Deir Hanna
+    name_he: דיר חנא
     weight: 1.0
     eta_minutes_min: 75
     eta_minutes_max: 165
@@ -1268,13 +1267,13 @@ streams:
   - Carmel
   stations:
   - station_id: 11
-    name_he: Yavneel
+    name_he: יבנאל
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 65
     rain_channel_id: 1
   - station_id: 8
-    name_he: Zemah
+    name_he: צמח
     weight: 0.9
     eta_minutes_min: 20
     eta_minutes_max: 60
@@ -1319,19 +1318,19 @@ streams:
   - Carmel
   stations:
   - station_id: 186
-    name_he: Newe Yaar
+    name_he: נווה יער
     weight: 1.0
     eta_minutes_min: 30
     eta_minutes_max: 85
     rain_channel_id: 1
   - station_id: 42
-    name_he: חיפה טכניון
+    name_he: אוניברסיטת חיפה
     weight: 1.0
     eta_minutes_min: 35
     eta_minutes_max: 95
     rain_channel_id: 1
   - station_id: 43
-    name_he: חיפה אוניברסיטה
+    name_he: חיפה טכניון
     weight: 1.0
     eta_minutes_min: 35
     eta_minutes_max: 95
@@ -1376,19 +1375,19 @@ streams:
   - Carmel
   stations:
   - station_id: 186
-    name_he: Newe Yaar
+    name_he: נווה יער
     weight: 1.0
     eta_minutes_min: 30
     eta_minutes_max: 85
     rain_channel_id: 1
   - station_id: 41
-    name_he: Haifa Refineries
+    name_he: בתי זיקוק חיפה
     weight: 1.0
     eta_minutes_min: 40
     eta_minutes_max: 105
     rain_channel_id: 1
   - station_id: 43
-    name_he: חיפה אוניברסיטה
+    name_he: חיפה טכניון
     weight: 1.0
     eta_minutes_min: 50
     eta_minutes_max: 125
@@ -1433,19 +1432,19 @@ streams:
   - Carmel
   stations:
   - station_id: 257
-    name_he: Tel Yosef 20141223
+    name_he: תל יוסף
     weight: 1.0
     eta_minutes_min: 50
     eta_minutes_max: 125
     rain_channel_id: 1
   - station_id: 380
-    name_he: Tel Yosef
+    name_he: תל יוסף
     weight: 1.0
     eta_minutes_min: 50
     eta_minutes_max: 125
     rain_channel_id: 1
   - station_id: 206
-    name_he: Eden Farm
+    name_he: חוות עדן
     weight: 0.9
     eta_minutes_min: 20
     eta_minutes_max: 70
@@ -1490,13 +1489,13 @@ streams:
   - Carmel
   stations:
   - station_id: 355
-    name_he: Massada
+    name_he: מסדה
     weight: 1.0
     eta_minutes_min: 30
     eta_minutes_max: 85
     rain_channel_id: 1
   - station_id: 8
-    name_he: Zemah
+    name_he: צמח
     weight: 0.9
     eta_minutes_min: 35
     eta_minutes_max: 95
@@ -1541,13 +1540,13 @@ streams:
   - Carmel
   stations:
   - station_id: 67
-    name_he: פארן
+    name_he: עין השופט
     weight: 1.0
     eta_minutes_min: 40
     eta_minutes_max: 105
     rain_channel_id: 1
   - station_id: 45
-    name_he: Zikhron Yaaqov
+    name_he: זכרון יעקב
     weight: 0.9
     eta_minutes_min: 20
     eta_minutes_max: 65
@@ -1592,13 +1591,13 @@ streams:
   - Carmel
   stations:
   - station_id: 263
-    name_he: Galed
+    name_he: גלעד
     weight: 1.0
     eta_minutes_min: 25
     eta_minutes_max: 75
     rain_channel_id: 1
   - station_id: 45
-    name_he: Zikhron Yaaqov
+    name_he: זכרון יעקב
     weight: 0.9
     eta_minutes_min: 20
     eta_minutes_max: 70
@@ -1643,13 +1642,13 @@ streams:
   - Carmel
   stations:
   - station_id: 263
-    name_he: Galed
+    name_he: גלעד
     weight: 1.0
     eta_minutes_min: 30
     eta_minutes_max: 90
     rain_channel_id: 1
   - station_id: 45
-    name_he: Zikhron Yaaqov
+    name_he: זכרון יעקב
     weight: 0.9
     eta_minutes_min: 30
     eta_minutes_max: 85
@@ -1694,13 +1693,13 @@ streams:
   - Carmel
   stations:
   - station_id: 263
-    name_he: Galed
+    name_he: גלעד
     weight: 1.0
     eta_minutes_min: 35
     eta_minutes_max: 95
     rain_channel_id: 1
   - station_id: 45
-    name_he: Zikhron Yaaqov
+    name_he: זכרון יעקב
     weight: 0.9
     eta_minutes_min: 35
     eta_minutes_max: 95
@@ -1745,13 +1744,13 @@ streams:
   - Carmel
   stations:
   - station_id: 107
-    name_he: En Hahoresh
+    name_he: עין החורש
     weight: 1.0
     eta_minutes_min: 40
     eta_minutes_max: 105
     rain_channel_id: 1
   - station_id: 46
-    name_he: Hadera Port
+    name_he: נמל חדרה
     weight: 0.8
     eta_minutes_min: 50
     eta_minutes_max: 125
@@ -1796,13 +1795,13 @@ streams:
   - Carmel
   stations:
   - station_id: 107
-    name_he: En Hahoresh
+    name_he: עין החורש
     weight: 1.0
     eta_minutes_min: 25
     eta_minutes_max: 75
     rain_channel_id: 1
   - station_id: 46
-    name_he: Hadera Port
+    name_he: נמל חדרה
     weight: 0.9
     eta_minutes_min: 30
     eta_minutes_max: 85
@@ -1848,13 +1847,13 @@ streams:
   - Shomron
   stations:
   - station_id: 107
-    name_he: En Hahoresh
+    name_he: עין החורש
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 60
     rain_channel_id: 1
   - station_id: 46
-    name_he: Hadera Port
+    name_he: נמל חדרה
     weight: 0.9
     eta_minutes_min: 45
     eta_minutes_max: 115
@@ -1900,7 +1899,7 @@ streams:
   - Shomron
   stations:
   - station_id: 275
-    name_he: דורות
+    name_he: הכפר הירוק
     weight: 1.0
     eta_minutes_min: 35
     eta_minutes_max: 95
@@ -1958,7 +1957,7 @@ streams:
   - Shomron
   stations:
   - station_id: 275
-    name_he: דורות
+    name_he: הכפר הירוק
     weight: 1.0
     eta_minutes_min: 50
     eta_minutes_max: 125
@@ -2016,7 +2015,7 @@ streams:
   - Shomron
   stations:
   - station_id: 259
-    name_he: עין השופט
+    name_he: נחשון
     weight: 1.0
     eta_minutes_min: 30
     eta_minutes_max: 85
@@ -2028,7 +2027,7 @@ streams:
     eta_minutes_max: 160
     rain_channel_id: 1
   - station_id: 24
-    name_he: ירושלים גבעת רם
+    name_he: הר חרשה
     weight: 1.0
     eta_minutes_min: 80
     eta_minutes_max: 170
@@ -2080,13 +2079,13 @@ streams:
     eta_minutes_max: 105
     rain_channel_id: 1
   - station_id: 259
-    name_he: עין השופט
+    name_he: נחשון
     weight: 1.0
     eta_minutes_min: 60
     eta_minutes_max: 140
     rain_channel_id: 1
   - station_id: 275
-    name_he: דורות
+    name_he: הכפר הירוק
     weight: 1.0
     eta_minutes_min: 80
     eta_minutes_max: 170
@@ -2138,13 +2137,13 @@ streams:
     eta_minutes_max: 95
     rain_channel_id: 1
   - station_id: 259
-    name_he: עין השופט
+    name_he: נחשון
     weight: 1.0
     eta_minutes_min: 70
     eta_minutes_max: 160
     rain_channel_id: 1
   - station_id: 275
-    name_he: דורות
+    name_he: הכפר הירוק
     weight: 1.0
     eta_minutes_min: 70
     eta_minutes_max: 160
@@ -2196,13 +2195,13 @@ streams:
     eta_minutes_max: 105
     rain_channel_id: 1
   - station_id: 275
-    name_he: דורות
+    name_he: הכפר הירוק
     weight: 1.0
     eta_minutes_min: 65
     eta_minutes_max: 150
     rain_channel_id: 9
   - station_id: 259
-    name_he: עין השופט
+    name_he: נחשון
     weight: 1.0
     eta_minutes_min: 80
     eta_minutes_max: 170
@@ -2254,13 +2253,13 @@ streams:
     eta_minutes_max: 60
     rain_channel_id: 1
   - station_id: 275
-    name_he: דורות
+    name_he: הכפר הירוק
     weight: 1.0
     eta_minutes_min: 55
     eta_minutes_max: 135
     rain_channel_id: 9
   - station_id: 259
-    name_he: עין השופט
+    name_he: נחשון
     weight: 1.0
     eta_minutes_min: 90
     eta_minutes_max: 180
@@ -2306,19 +2305,19 @@ streams:
   - Shomron
   stations:
   - station_id: 74
-    name_he: צפת הר כנען
+    name_he: קבוצת יבנה
     weight: 1.0
     eta_minutes_min: 40
     eta_minutes_max: 105
     rain_channel_id: 1
   - station_id: 121
-    name_he: Hafez Hayyim
+    name_he: חפץ חיים
     weight: 1.0
     eta_minutes_min: 50
     eta_minutes_max: 125
     rain_channel_id: 1
   - station_id: 75
-    name_he: כפר בלום
+    name_he: בית ג'מאל
     weight: 1.0
     eta_minutes_min: 110
     eta_minutes_max: 200
@@ -2364,19 +2363,19 @@ streams:
   - Shomron
   stations:
   - station_id: 74
-    name_he: צפת הר כנען
+    name_he: קבוצת יבנה
     weight: 1.0
     eta_minutes_min: 55
     eta_minutes_max: 130
     rain_channel_id: 1
   - station_id: 121
-    name_he: Hafez Hayyim
+    name_he: חפץ חיים
     weight: 1.0
     eta_minutes_min: 60
     eta_minutes_max: 140
     rain_channel_id: 1
   - station_id: 75
-    name_he: כפר בלום
+    name_he: בית ג'מאל
     weight: 1.0
     eta_minutes_min: 115
     eta_minutes_max: 205
@@ -2402,8 +2401,7 @@ streams:
   basin_he: 'אגן שורק (GovMap #62)'
   basin_area_km2: 240.0
   observation_point_name: סכר ומאגר בית זית (נחל שורק)
-  access_he: כביש 1 (מחלף מוצא) או צומת כרם -> חנייה מוסדרת ושביל סלול לאורך הגדה המזרחית לתצפית על גלישת הסכר (רכב פרטי; אין להיכנס לדרכי עפר
-    בוציות)
+  access_he: כביש 1 (מחלף מוצא) או צומת כרם -> חנייה מוסדרת ושביל סלול לאורך הגדה המזרחית לתצפית על גלישת הסכר (רכב פרטי; אין להיכנס לדרכי עפר בוציות)
   geology_he: גיר ודולומיט בהר + קירטון חיוואר וחרסיות בשפלה — תגובת נגר חזקה במיוחד באגנים עירוניים ובקרקע רוויה
   watershed_center:
     lat: 31.811
@@ -2422,19 +2420,19 @@ streams:
   - Jerusalem
   stations:
   - station_id: 75
-    name_he: כפר בלום
+    name_he: בית ג'מאל
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 65
     rain_channel_id: 1
   - station_id: 188
-    name_he: Zova
+    name_he: צובה
     weight: 1.0
     eta_minutes_min: 50
     eta_minutes_max: 125
     rain_channel_id: 1
   - station_id: 121
-    name_he: Hafez Hayyim
+    name_he: חפץ חיים
     weight: 1.0
     eta_minutes_min: 75
     eta_minutes_max: 165
@@ -2479,19 +2477,19 @@ streams:
   - Jerusalem
   stations:
   - station_id: 22
-    name_he: Jerusalem Givat Ram
+    name_he: ירושלים גבעת רם
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 60
     rain_channel_id: 1
   - station_id: 188
-    name_he: Zova
+    name_he: צובה
     weight: 1.0
     eta_minutes_min: 30
     eta_minutes_max: 85
     rain_channel_id: 1
   - station_id: 75
-    name_he: כפר בלום
+    name_he: בית ג'מאל
     weight: 1.0
     eta_minutes_min: 80
     eta_minutes_max: 170
@@ -2536,19 +2534,19 @@ streams:
   - Jerusalem
   stations:
   - station_id: 75
-    name_he: כפר בלום
+    name_he: בית ג'מאל
     weight: 1.0
     eta_minutes_min: 35
     eta_minutes_max: 95
     rain_channel_id: 1
   - station_id: 121
-    name_he: Hafez Hayyim
+    name_he: חפץ חיים
     weight: 1.0
     eta_minutes_min: 55
     eta_minutes_max: 135
     rain_channel_id: 1
   - station_id: 188
-    name_he: Zova
+    name_he: צובה
     weight: 1.0
     eta_minutes_min: 65
     eta_minutes_max: 155
@@ -2593,19 +2591,19 @@ streams:
   - Jerusalem
   stations:
   - station_id: 121
-    name_he: Hafez Hayyim
+    name_he: חפץ חיים
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 70
     rain_channel_id: 1
   - station_id: 74
-    name_he: צפת הר כנען
+    name_he: קבוצת יבנה
     weight: 1.0
     eta_minutes_min: 25
     eta_minutes_max: 75
     rain_channel_id: 1
   - station_id: 75
-    name_he: כפר בלום
+    name_he: בית ג'מאל
     weight: 1.0
     eta_minutes_min: 90
     eta_minutes_max: 180
@@ -2650,19 +2648,19 @@ streams:
   - Jerusalem
   stations:
   - station_id: 82
-    name_he: גלגל
+    name_he: נגבה
     weight: 1.0
     eta_minutes_min: 25
     eta_minutes_max: 80
     rain_channel_id: 1
   - station_id: 236
-    name_he: כפר נחום
+    name_he: גת
     weight: 1.0
     eta_minutes_min: 40
     eta_minutes_max: 105
     rain_channel_id: 1
   - station_id: 25
-    name_he: Netiv Halamed He
+    name_he: נתיב הל"ה
     weight: 1.0
     eta_minutes_min: 95
     eta_minutes_max: 185
@@ -2707,19 +2705,19 @@ streams:
   - Jerusalem
   stations:
   - station_id: 236
-    name_he: כפר נחום
+    name_he: גת
     weight: 1.0
     eta_minutes_min: 40
     eta_minutes_max: 105
     rain_channel_id: 1
   - station_id: 25
-    name_he: Netiv Halamed He
+    name_he: נתיב הל"ה
     weight: 1.0
     eta_minutes_min: 50
     eta_minutes_max: 125
     rain_channel_id: 1
   - station_id: 82
-    name_he: גלגל
+    name_he: נגבה
     weight: 1.0
     eta_minutes_min: 65
     eta_minutes_max: 150
@@ -2764,19 +2762,19 @@ streams:
   - Jerusalem
   stations:
   - station_id: 82
-    name_he: גלגל
+    name_he: נגבה
     weight: 1.0
     eta_minutes_min: 55
     eta_minutes_max: 135
     rain_channel_id: 1
   - station_id: 236
-    name_he: כפר נחום
+    name_he: גת
     weight: 1.0
     eta_minutes_min: 85
     eta_minutes_max: 175
     rain_channel_id: 1
   - station_id: 25
-    name_he: Netiv Halamed He
+    name_he: נתיב הל"ה
     weight: 1.0
     eta_minutes_min: 125
     eta_minutes_max: 215
@@ -2802,8 +2800,7 @@ streams:
   basin_he: 'אגן שקמה (GovMap #82)'
   basin_area_km2: 376.0
   observation_point_name: מאגר שקמה (דרך נוף נחל שקמה / זיקים) ושמורת פורה
-  access_he: כביש 4 (דרומית ליד מרדכי) -> דרך נוף נחל שקמה (מצע מהודק לרכב פרטי) עד מאגר שקמה; או כביש 40 לחניון שמורת פורה (אין לרדת לשבילי לס
-    בוציים בגשם)
+  access_he: כביש 4 (דרומית ליד מרדכי) -> דרך נוף נחל שקמה (מצע מהודק לרכב פרטי) עד מאגר שקמה; או כביש 40 לחניון שמורת פורה (אין לרדת לשבילי לס בוציים בגשם)
   geology_he: גיר ודולומיט בהר + קירטון חיוואר וחרסיות בשפלה — תגובת נגר חזקה במיוחד באגנים עירוניים ובקרקע רוויה
   watershed_center:
     lat: 31.5152
@@ -2822,13 +2819,13 @@ streams:
   - Jerusalem
   stations:
   - station_id: 79
-    name_he: צמח
+    name_he: דורות
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 70
     rain_channel_id: 1
   - station_id: 350
-    name_he: עזוז
+    name_he: להב
     weight: 1.0
     eta_minutes_min: 120
     eta_minutes_max: 210
@@ -2873,19 +2870,19 @@ streams:
   - Jerusalem
   stations:
   - station_id: 79
-    name_he: צמח
+    name_he: דורות
     weight: 1.0
     eta_minutes_min: 50
     eta_minutes_max: 125
     rain_channel_id: 1
   - station_id: 350
-    name_he: עזוז
+    name_he: להב
     weight: 1.0
     eta_minutes_min: 75
     eta_minutes_max: 165
     rain_channel_id: 1
   - station_id: 236
-    name_he: כפר נחום
+    name_he: גת
     weight: 0.9
     eta_minutes_min: 45
     eta_minutes_max: 115
@@ -2930,19 +2927,19 @@ streams:
   - Jerusalem
   stations:
   - station_id: 79
-    name_he: צמח
+    name_he: דורות
     weight: 1.0
     eta_minutes_min: 45
     eta_minutes_max: 115
     rain_channel_id: 1
   - station_id: 350
-    name_he: עזוז
+    name_he: להב
     weight: 1.0
     eta_minutes_min: 145
     eta_minutes_max: 235
     rain_channel_id: 1
   - station_id: 208
-    name_he: Ashqelon Port
+    name_he: נמל אשקלון
     weight: 0.9
     eta_minutes_min: 30
     eta_minutes_max: 85
@@ -2985,7 +2982,7 @@ streams:
   - Dead Sea
   stations:
   - station_id: 210
-    name_he: עכו
+    name_he: מצוקי דרגות
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 60
@@ -3034,7 +3031,7 @@ streams:
   - Dead Sea
   stations:
   - station_id: 210
-    name_he: עכו
+    name_he: מצוקי דרגות
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 65
@@ -3066,8 +3063,7 @@ streams:
   basin_he: 'אגן צאלים (GovMap #92)'
   basin_area_km2: 246.0
   observation_point_name: אזור חניון נחל צאלים על כביש 90 (תצפית מפלים 4x4 בלבד)
-  access_he: '⚠️ לרכב פרטי: גישה רק עד כביש 90 / אזור חניון נחל צאלים (כפוף לחסימות). התצפיות למפלים ולבריכת צפירה דורשות רכב שטח 4x4 או הליכה
-    ארוכה — אין להיכנס לשבילי העפר בגשם'
+  access_he: '⚠️ לרכב פרטי: גישה רק עד כביש 90 / אזור חניון נחל צאלים (כפוף לחסימות). התצפיות למפלים ולבריכת צפירה דורשות רכב שטח 4x4 או הליכה ארוכה — אין להיכנס לשבילי העפר בגשם'
   geology_he: קירטון סנוני, חיוואר וצור אטימים עם מדרונות תלולים ומצוק ההעתקים — מעט חלחול וגלי שיטפון בזק מהירים מאוד
   watershed_center:
     lat: 31.3368
@@ -3084,13 +3080,13 @@ streams:
   - Dead Sea
   stations:
   - station_id: 29
-    name_he: Arad
+    name_he: ערד
     weight: 1.0
     eta_minutes_min: 75
     eta_minutes_max: 165
     rain_channel_id: 1
   - station_id: 210
-    name_he: עכו
+    name_he: מצוקי דרגות
     weight: 0.8
     eta_minutes_min: 105
     eta_minutes_max: 195
@@ -3116,8 +3112,7 @@ streams:
   basin_he: 'אגן ערוגות (GovMap #83)'
   basin_area_km2: 235.0
   observation_point_name: גשר נחל ערוגות (כביש 90) וחניון שמורת עין גדי
-  access_he: כביש 90 הסלול עד אזור הכניסה לשמורת עין גדי (רכב פרטי) — השמורה נסגרת מיד בחשש לשיטפון; צפייה מאזור בטוח וגבוה בלבד בהתאם לחסימות
-    כביש 90
+  access_he: כביש 90 הסלול עד אזור הכניסה לשמורת עין גדי (רכב פרטי) — השמורה נסגרת מיד בחשש לשיטפון; צפייה מאזור בטוח וגבוה בלבד בהתאם לחסימות כביש 90
   geology_he: קירטון סנוני, חיוואר וצור אטימים עם מדרונות תלולים ומצוק ההעתקים — מעט חלחול וגלי שיטפון בזק מהירים מאוד
   watershed_center:
     lat: 31.5375
@@ -3134,13 +3129,13 @@ streams:
   - Dead Sea
   stations:
   - station_id: 210
-    name_he: עכו
+    name_he: מצוקי דרגות
     weight: 1.0
     eta_minutes_min: 60
     eta_minutes_max: 140
     rain_channel_id: 1
   - station_id: 29
-    name_he: Arad
+    name_he: ערד
     weight: 0.8
     eta_minutes_min: 120
     eta_minutes_max: 210
@@ -3183,13 +3178,13 @@ streams:
   - Dead Sea
   stations:
   - station_id: 29
-    name_he: Arad
+    name_he: ערד
     weight: 1.0
     eta_minutes_min: 75
     eta_minutes_max: 165
     rain_channel_id: 1
   - station_id: 65
-    name_he: יטבתה
+    name_he: סדום
     weight: 0.8
     eta_minutes_min: 120
     eta_minutes_max: 210
@@ -3232,13 +3227,13 @@ streams:
   - Dead Sea
   stations:
   - station_id: 65
-    name_he: יטבתה
+    name_he: סדום
     weight: 1.0
     eta_minutes_min: 50
     eta_minutes_max: 125
     rain_channel_id: 12
   - station_id: 29
-    name_he: Arad
+    name_he: ערד
     weight: 0.8
     eta_minutes_min: 80
     eta_minutes_max: 170
@@ -3281,13 +3276,13 @@ streams:
   - Dead Sea
   stations:
   - station_id: 65
-    name_he: יטבתה
+    name_he: סדום
     weight: 1.0
     eta_minutes_min: 30
     eta_minutes_max: 85
     rain_channel_id: 12
   - station_id: 29
-    name_he: Arad
+    name_he: ערד
     weight: 0.8
     eta_minutes_min: 100
     eta_minutes_max: 190
@@ -3313,8 +3308,7 @@ streams:
   basin_he: 'אגן בשור (GovMap #86)'
   basin_area_km2: 2586.0
   observation_point_name: הגשר התלוי מעל נחל הבשור (דרך הבשור) ופארק אשכול
-  access_he: כביש 222 (צומת צאלים) -> דרך הבשור (כורכר מהודק לרכב פרטי ביבש) עד חניון הגשר התלוי; בזמן סערה/בוץ עדיף כביש 241 לפארק אשכול (סלול
-    מלא)
+  access_he: כביש 222 (צומת צאלים) -> דרך הבשור (כורכר מהודק לרכב פרטי ביבש) עד חניון הגשר התלוי; בזמן סערה/בוץ עדיף כביש 241 לפארק אשכול (סלול מלא)
   geology_he: קירטון, גיר וצור (הר הנגב) + קרקעות לס היוצרות קרום אטום במגע עם גשם -> נגר עילי מהיר ושיטפונות בזק עוצמתיים
   watershed_center:
     lat: 31.2425
@@ -3331,7 +3325,7 @@ streams:
   - Negev
   stations:
   - station_id: 411
-    name_he: נווה יער
+    name_he: באר שבע (אוניברסיטת בן גוריון)
     weight: 1.0
     eta_minutes_min: 145
     eta_minutes_max: 235
@@ -3343,7 +3337,7 @@ streams:
     eta_minutes_max: 235
     rain_channel_id: 1
   - station_id: 381
-    name_he: אשדוד נמל
+    name_he: אשלים
     weight: 1.0
     eta_minutes_min: 150
     eta_minutes_max: 240
@@ -3386,7 +3380,7 @@ streams:
   - Negev
   stations:
   - station_id: 411
-    name_he: נווה יער
+    name_he: באר שבע (אוניברסיטת בן גוריון)
     weight: 1.0
     eta_minutes_min: 150
     eta_minutes_max: 240
@@ -3398,7 +3392,7 @@ streams:
     eta_minutes_max: 240
     rain_channel_id: 1
   - station_id: 381
-    name_he: אשדוד נמל
+    name_he: אשלים
     weight: 1.0
     eta_minutes_min: 150
     eta_minutes_max: 240
@@ -3447,13 +3441,13 @@ streams:
     eta_minutes_max: 70
     rain_channel_id: 1
   - station_id: 411
-    name_he: נווה יער
+    name_he: באר שבע (אוניברסיטת בן גוריון)
     weight: 1.0
     eta_minutes_min: 25
     eta_minutes_max: 80
     rain_channel_id: 1
   - station_id: 112
-    name_he: Zomet Hanegev
+    name_he: צומת הנגב
     weight: 1.0
     eta_minutes_min: 80
     eta_minutes_max: 170
@@ -3502,13 +3496,13 @@ streams:
     eta_minutes_max: 60
     rain_channel_id: 1
   - station_id: 411
-    name_he: נווה יער
+    name_he: באר שבע (אוניברסיטת בן גוריון)
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 65
     rain_channel_id: 1
   - station_id: 112
-    name_he: Zomet Hanegev
+    name_he: צומת הנגב
     weight: 1.0
     eta_minutes_min: 70
     eta_minutes_max: 160
@@ -3551,13 +3545,13 @@ streams:
   - Negev
   stations:
   - station_id: 28
-    name_he: Shani
+    name_he: שני
     weight: 1.0
     eta_minutes_min: 50
     eta_minutes_max: 125
     rain_channel_id: 1
   - station_id: 411
-    name_he: נווה יער
+    name_he: באר שבע (אוניברסיטת בן גוריון)
     weight: 1.0
     eta_minutes_min: 60
     eta_minutes_max: 140
@@ -3612,13 +3606,13 @@ streams:
     eta_minutes_max: 80
     rain_channel_id: 1
   - station_id: 381
-    name_he: אשדוד נמל
+    name_he: אשלים
     weight: 1.0
     eta_minutes_min: 65
     eta_minutes_max: 150
     rain_channel_id: 1
   - station_id: 112
-    name_he: Zomet Hanegev
+    name_he: צומת הנגב
     weight: 1.0
     eta_minutes_min: 75
     eta_minutes_max: 165
@@ -3661,13 +3655,13 @@ streams:
   - Negev
   stations:
   - station_id: 338
-    name_he: עין כרמל
+    name_he: עזוז
     weight: 1.0
     eta_minutes_min: 60
     eta_minutes_max: 140
     rain_channel_id: 1
   - station_id: 381
-    name_he: אשדוד נמל
+    name_he: אשלים
     weight: 0.8
     eta_minutes_min: 75
     eta_minutes_max: 165
@@ -3716,7 +3710,7 @@ streams:
     eta_minutes_max: 220
     rain_channel_id: 1
   - station_id: 265
-    name_he: Mizpe Ramon 20120927
+    name_he: מצפה רמון
     weight: 1.0
     eta_minutes_min: 150
     eta_minutes_max: 240
@@ -3771,7 +3765,7 @@ streams:
     eta_minutes_max: 230
     rain_channel_id: 1
   - station_id: 265
-    name_he: Mizpe Ramon 20120927
+    name_he: מצפה רמון
     weight: 1.0
     eta_minutes_min: 150
     eta_minutes_max: 240
@@ -3803,8 +3797,7 @@ streams:
   basin_he: 'אגן צין (GovMap #99)'
   basin_area_km2: 9.0
   observation_point_name: אזור צומת הערבה / כביש 25 וכביש 90 (קניון סגור בשיטפון)
-  access_he: '⚠️ אזהרת בטיחות חמורה: הכניסה לקניון ולשבילי העפר של נחל צפית אסורה ומסכנת חיים בשיטפון. צפייה אך ורק ממפרצים מוסדרים על כביש 25/90
-    (רכב פרטי)'
+  access_he: '⚠️ אזהרת בטיחות חמורה: הכניסה לקניון ולשבילי העפר של נחל צפית אסורה ומסכנת חיים בשיטפון. צפייה אך ורק ממפרצים מוסדרים על כביש 25/90 (רכב פרטי)'
   geology_he: קירטון, גיר וצור (הר הנגב) + קרקעות לס היוצרות קרום אטום במגע עם גשם -> נגר עילי מהיר ושיטפונות בזק עוצמתיים
   watershed_center:
     lat: 30.8635
@@ -3827,7 +3820,7 @@ streams:
     eta_minutes_max: 240
     rain_channel_id: 1
   - station_id: 265
-    name_he: Mizpe Ramon 20120927
+    name_he: מצפה רמון
     weight: 1.0
     eta_minutes_min: 150
     eta_minutes_max: 240
@@ -3876,7 +3869,7 @@ streams:
   - Negev
   stations:
   - station_id: 265
-    name_he: Mizpe Ramon 20120927
+    name_he: מצפה רמון
     weight: 1.0
     eta_minutes_min: 25
     eta_minutes_max: 75
@@ -3925,13 +3918,13 @@ streams:
   - Negev
   stations:
   - station_id: 33
-    name_he: Hazeva
+    name_he: חצבה
     weight: 1.0
     eta_minutes_min: 55
     eta_minutes_max: 135
     rain_channel_id: 18
   - station_id: 35
-    name_he: Paran 20060124
+    name_he: פארן
     weight: 0.8
     eta_minutes_min: 130
     eta_minutes_max: 220
@@ -3977,13 +3970,13 @@ streams:
   - Negev
   stations:
   - station_id: 65
-    name_he: יטבתה
+    name_he: סדום
     weight: 1.0
     eta_minutes_min: 40
     eta_minutes_max: 105
     rain_channel_id: 12
   - station_id: 33
-    name_he: Hazeva
+    name_he: חצבה
     weight: 0.8
     eta_minutes_min: 85
     eta_minutes_max: 175
@@ -4029,13 +4022,13 @@ streams:
   - Negev
   stations:
   - station_id: 35
-    name_he: Paran 20060124
+    name_he: פארן
     weight: 1.0
     eta_minutes_min: 60
     eta_minutes_max: 145
     rain_channel_id: 1
   - station_id: 207
-    name_he: ראש הנקרה
+    name_he: פארן
     weight: 0.8
     eta_minutes_min: 60
     eta_minutes_max: 145
@@ -4061,8 +4054,7 @@ streams:
   basin_he: 'אגן פארן (GovMap #115)'
   basin_area_km2: 3626.0
   observation_point_name: גשר נחל פארן על כביש 90 (צפונית למושב פארן)
-  access_he: כביש 90 הסלול עד מפרצי הבטיחות לפני הגשר (רכב פרטי; גם כביש 40 חוצה במעלה). אסור בהחלט לחצות אספלט מוצף — הציר נסגר אוטומטית בשיא
-    זרימה
+  access_he: כביש 90 הסלול עד מפרצי הבטיחות לפני הגשר (רכב פרטי; גם כביש 40 חוצה במעלה). אסור בהחלט לחצות אספלט מוצף — הציר נסגר אוטומטית בשיא זרימה
   geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים כבר בעוצמות גשם מתונות
   watershed_center:
     lat: 30.0303
@@ -4082,13 +4074,13 @@ streams:
   - Negev
   stations:
   - station_id: 35
-    name_he: Paran 20060124
+    name_he: פארן
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 60
     rain_channel_id: 1
   - station_id: 207
-    name_he: ראש הנקרה
+    name_he: פארן
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 60
@@ -4134,13 +4126,13 @@ streams:
   - Negev
   stations:
   - station_id: 207
-    name_he: ראש הנקרה
+    name_he: פארן
     weight: 1.0
     eta_minutes_min: 90
     eta_minutes_max: 180
     rain_channel_id: 1
   - station_id: 35
-    name_he: Paran 20060124
+    name_he: פארן
     weight: 1.0
     eta_minutes_min: 95
     eta_minutes_max: 185
@@ -4186,13 +4178,13 @@ streams:
   - Negev
   stations:
   - station_id: 207
-    name_he: ראש הנקרה
+    name_he: פארן
     weight: 1.0
     eta_minutes_min: 60
     eta_minutes_max: 140
     rain_channel_id: 1
   - station_id: 35
-    name_he: Paran 20060124
+    name_he: פארן
     weight: 1.0
     eta_minutes_min: 60
     eta_minutes_max: 140
@@ -4238,13 +4230,13 @@ streams:
   - Negev
   stations:
   - station_id: 207
-    name_he: ראש הנקרה
+    name_he: פארן
     weight: 1.0
     eta_minutes_min: 150
     eta_minutes_max: 240
     rain_channel_id: 1
   - station_id: 35
-    name_he: Paran 20060124
+    name_he: פארן
     weight: 1.0
     eta_minutes_min: 150
     eta_minutes_max: 240
@@ -4290,13 +4282,13 @@ streams:
   - Negev
   stations:
   - station_id: 232
-    name_he: חרשים
+    name_he: נאות סמדר
     weight: 1.0
     eta_minutes_min: 65
     eta_minutes_max: 150
     rain_channel_id: 1
   - station_id: 207
-    name_he: ראש הנקרה
+    name_he: פארן
     weight: 0.8
     eta_minutes_min: 95
     eta_minutes_max: 185
@@ -4342,13 +4334,13 @@ streams:
   - Negev
   stations:
   - station_id: 232
-    name_he: חרשים
+    name_he: נאות סמדר
     weight: 1.0
     eta_minutes_min: 45
     eta_minutes_max: 115
     rain_channel_id: 1
   - station_id: 207
-    name_he: ראש הנקרה
+    name_he: פארן
     weight: 0.8
     eta_minutes_min: 105
     eta_minutes_max: 195
@@ -4394,13 +4386,13 @@ streams:
   - Negev
   stations:
   - station_id: 33
-    name_he: Hazeva
+    name_he: חצבה
     weight: 1.0
     eta_minutes_min: 55
     eta_minutes_max: 130
     rain_channel_id: 18
   - station_id: 35
-    name_he: Paran 20060124
+    name_he: פארן
     weight: 0.8
     eta_minutes_min: 135
     eta_minutes_max: 225
@@ -4446,13 +4438,13 @@ streams:
   - Negev
   stations:
   - station_id: 33
-    name_he: Hazeva
+    name_he: חצבה
     weight: 1.0
     eta_minutes_min: 35
     eta_minutes_max: 95
     rain_channel_id: 18
   - station_id: 65
-    name_he: יטבתה
+    name_he: סדום
     weight: 0.8
     eta_minutes_min: 145
     eta_minutes_max: 235
@@ -4498,13 +4490,13 @@ streams:
   - Negev
   stations:
   - station_id: 33
-    name_he: Hazeva
+    name_he: חצבה
     weight: 1.0
     eta_minutes_min: 25
     eta_minutes_max: 75
     rain_channel_id: 18
   - station_id: 65
-    name_he: יטבתה
+    name_he: סדום
     weight: 0.8
     eta_minutes_min: 125
     eta_minutes_max: 215
@@ -4550,13 +4542,13 @@ streams:
   - Negev
   stations:
   - station_id: 33
-    name_he: Hazeva
+    name_he: חצבה
     weight: 1.0
     eta_minutes_min: 20
     eta_minutes_max: 55
     rain_channel_id: 18
   - station_id: 65
-    name_he: יטבתה
+    name_he: סדום
     weight: 0.8
     eta_minutes_min: 125
     eta_minutes_max: 215
@@ -4602,13 +4594,13 @@ streams:
   - Negev
   stations:
   - station_id: 33
-    name_he: Hazeva
+    name_he: חצבה
     weight: 1.0
     eta_minutes_min: 30
     eta_minutes_max: 85
     rain_channel_id: 18
   - station_id: 65
-    name_he: יטבתה
+    name_he: סדום
     weight: 0.8
     eta_minutes_min: 115
     eta_minutes_max: 205
@@ -4654,13 +4646,13 @@ streams:
   - Negev
   stations:
   - station_id: 232
-    name_he: חרשים
+    name_he: נאות סמדר
     weight: 1.0
     eta_minutes_min: 40
     eta_minutes_max: 105
     rain_channel_id: 1
   - station_id: 36
-    name_he: Yotvata
+    name_he: יטבתה
     weight: 0.8
     eta_minutes_min: 90
     eta_minutes_max: 180
@@ -4706,7 +4698,7 @@ streams:
   - Negev
   stations:
   - station_id: 36
-    name_he: Yotvata
+    name_he: יטבתה
     weight: 1.0
     eta_minutes_min: 60
     eta_minutes_max: 140
@@ -4764,7 +4756,7 @@ streams:
     eta_minutes_max: 135
     rain_channel_id: 17
   - station_id: 36
-    name_he: Yotvata
+    name_he: יטבתה
     weight: 0.8
     eta_minutes_min: 110
     eta_minutes_max: 200
@@ -4816,7 +4808,7 @@ streams:
     eta_minutes_max: 105
     rain_channel_id: 17
   - station_id: 36
-    name_he: Yotvata
+    name_he: יטבתה
     weight: 0.8
     eta_minutes_min: 120
     eta_minutes_max: 210
@@ -4868,7 +4860,7 @@ streams:
     eta_minutes_max: 75
     rain_channel_id: 17
   - station_id: 36
-    name_he: Yotvata
+    name_he: יטבתה
     weight: 0.8
     eta_minutes_min: 145
     eta_minutes_max: 235
@@ -4920,7 +4912,7 @@ streams:
     eta_minutes_max: 65
     rain_channel_id: 17
   - station_id: 36
-    name_he: Yotvata
+    name_he: יטבתה
     weight: 0.8
     eta_minutes_min: 150
     eta_minutes_max: 240
@@ -4946,8 +4938,7 @@ streams:
   basin_he: אגן נחל קומראן (מדבר יהודה צפון)
   basin_area_km2: 45.0
   observation_point_name: חניון גן לאומי קומראן וגשר כביש 90 (מול מפל קומראן)
-  access_he: כביש 90 הסלול בצפון ים המלח -> חניון מוסדר בגן לאומי קומראן (רכב פרטי) — צפייה בטוחה במפל הנופל מהמצוק (כפוף לחסימות משטרה בכביש
-    90)
+  access_he: כביש 90 הסלול בצפון ים המלח -> חניון מוסדר בגן לאומי קומראן (רכב פרטי) — צפייה בטוחה במפל הנופל מהמצוק (כפוף לחסימות משטרה בכביש 90)
   geology_he: מצוק ההעתקים הדולומיטי ורמת קירטון סנוני אטומה -> תגובה מהירה וזינוק מפל אדיר מעל כביש 90
   watershed_center:
     lat: 31.748

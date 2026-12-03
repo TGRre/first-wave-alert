@@ -176,28 +176,45 @@ def test_east_jerusalem_eta_window(nahal_og: StreamConfig) -> None:
 
 
 def test_ims_reporting_lag_still_evaluates_full_60m_window_and_rejects_stale_stations() -> None:
-    """A 25-35m IMS publishing lag must still sum all 6x10m buckets; >60m stale stations must not."""
+    """30m is strictly the most recent 30m, 60m sums all 6x10m buckets despite IMS lag; >60m stale stations reject."""
     from src.analyzer import compute_station_window_stats
 
-    # Live scenario: now=11:15, latest IMS reading is 10:50 (25m lag)
+    # Live scenario 1: ongoing rain with 25m IMS lag (now=11:15, latest=10:50)
     now = datetime(2026, 12, 3, 9, 15, tzinfo=timezone.utc)
     lagged_samples = _make_series(
         now,
         [
-            (75, 0.5),  # 10:00 (inside true 60m window 09:50..10:50 -> 10:00..10:50)
+            (75, 0.5),  # 10:00 (30-60m before latest)
             (65, 0.3),  # 10:10
             (55, 0.6),  # 10:20
-            (45, 0.1),  # 10:30
+            (45, 0.1),  # 10:30 (last 30m: 10:30..10:50)
             (35, 0.2),  # 10:40
             (25, 0.1),  # 10:50 (latest published)
         ],
     )
     mm_30m, mm_60m, ant_48h, peak_t = compute_station_window_stats(lagged_samples, now=now)
-    # Peak 30m = 10:00+10:10+10:20 = 1.4 mm; Full 60m = 1.8 mm (distinct, not truncated!)
-    assert mm_30m == pytest.approx(1.4)
+    # Trailing last 30m = 10:30+10:40+10:50 = 0.4 mm; Full 60m = 1.8 mm!
+    assert mm_30m == pytest.approx(0.4)
     assert mm_60m == pytest.approx(1.8)
     assert ant_48h == pytest.approx(0.0)
-    assert peak_t == now - timedelta(minutes=55)
+    assert peak_t == now - timedelta(minutes=25)
+
+    # Live scenario 2: shower stopped 30m ago (4.7 mm in 10:30-10:50, 0.0 mm in 11:00-11:20)
+    stopped_samples = _make_series(
+        now,
+        [
+            (80, 2.4),
+            (70, 2.2),
+            (60, 0.1),
+            (50, 0.0),
+            (40, 0.0),
+            (30, 0.0),  # latest published 30m ago
+        ],
+    )
+    m30, m60, _, m_peak = compute_station_window_stats(stopped_samples, now=now)
+    assert m30 == pytest.approx(0.0)
+    assert m60 == pytest.approx(4.7)
+    assert m_peak == now - timedelta(minutes=60)
 
     # Stale / offline station (latest reading is 90m old) -> must NOT count as active rain
     stale_samples = _make_series(now, [(110, 4.0), (100, 5.0), (90, 4.0)])

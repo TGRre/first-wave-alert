@@ -183,18 +183,19 @@ def compute_station_window_stats(
     *,
     now: datetime,
 ) -> tuple[float, float, float, Optional[datetime]]:
-    """Compute (peak_30m_mm, active_60m_mm, antecedent_48h_mm, peak_time_utc).
+    """Compute (last_30m_mm, last_60m_mm, antecedent_48h_mm, peak_time_utc).
 
     IMS Envista 10-minute stations commonly publish with a 15–40 minute reporting lag.
     When a station has a fresh observation within MAX_STATION_LAG_MINUTES of `now`,
-    anchor the active 60m window to `latest_ts` (`effective_end`) so all 6 ten-minute
-    readings (a true full 60 minutes) are evaluated instead of being truncated to ~20–30m.
+    anchor the windows to `latest_ts` (`effective_end`) so all 6 ten-minute readings
+    (a true full 60 minutes) and the most recent 3 ten-minute readings (30 minutes)
+    are evaluated accurately instead of being truncated by publishing lag.
     Offline/stale stations (> MAX_STATION_LAG_MINUTES old) remain anchored to `now`
     so old rainfall never triggers stale alerts.
 
     Windows relative to `effective_end`:
+      - Active 30m window: (effective_end - 30m, effective_end]
       - Active 60m window: (effective_end - 60m, effective_end]
-      - Peak 30m sliding window: max over t_end in active 60m of sum in (t_end - 30m, t_end]
       - Antecedent 48h window (excluding active 1h): [effective_end - 48h, effective_end - 60m]
     """
     ref_now = _ensure_utc(now)
@@ -220,6 +221,7 @@ def compute_station_window_stats(
 
     cutoff_48h = effective_end - timedelta(hours=48)
     cutoff_60m = effective_end - timedelta(minutes=60)
+    cutoff_30m = effective_end - timedelta(minutes=30)
 
     antecedent_48h_mm = sum(
         s.mm for s in normalized if cutoff_48h <= s.timestamp <= cutoff_60m
@@ -230,25 +232,19 @@ def compute_station_window_stats(
         return 0.0, 0.0, round(antecedent_48h_mm, 4), None
 
     mm_60m = sum(s.mm for s in active_60m)
+    active_30m = [s for s in active_60m if cutoff_30m < s.timestamp <= effective_end]
+    mm_30m = sum(s.mm for s in active_30m)
 
-    best_30m = 0.0
-    best_30m_time: Optional[datetime] = None
+    peak_time: Optional[datetime] = None
+    rainy_30m = [s for s in active_30m if s.mm > 0]
+    if rainy_30m:
+        peak_time = rainy_30m[-1].timestamp
+    else:
+        rainy_60m = [s for s in active_60m if s.mm > 0]
+        if rainy_60m:
+            peak_time = rainy_60m[-1].timestamp
 
-    for candidate in active_60m:
-        window_end = candidate.timestamp
-        window_start = window_end - timedelta(minutes=30)
-        window_sum = sum(
-            s.mm for s in active_60m if window_start < s.timestamp <= window_end
-        )
-        # Prefer latest timestamp on ties so ETA reflects the most recent pulse
-        if window_sum > best_30m or (window_sum == best_30m and window_sum > 0):
-            best_30m = window_sum
-            best_30m_time = window_end
-
-    if best_30m_time is None and mm_60m > 0:
-        best_30m_time = active_60m[-1].timestamp
-
-    return round(best_30m, 4), round(mm_60m, 4), round(antecedent_48h_mm, 4), best_30m_time
+    return round(mm_30m, 4), round(mm_60m, 4), round(antecedent_48h_mm, 4), peak_time
 
 
 def _ensure_utc(dt: datetime) -> datetime:

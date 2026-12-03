@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import json
 import logging
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,6 +28,14 @@ SEVERITY_BADGES: dict[AlertSeverity, str] = {
 SAFETY_DISCLAIMER_HE = (
     "🛡️ <b>אזהרת בטיחות:</b> יש לצפות בשיטפון אך ורק מהגשר או ממקום גבוה ובטוח — "
     "אין לרדת או להיכנס לערוץ הנחל היבש בשום אופן!"
+)
+
+ALERT_LEGEND_HE = (
+    "ℹ️ <b>הסבר קצר:</b> "
+    "30/60 דק' = שיא גשם בחצי שעה ובשעה האחרונה (זהים כשהגשם ירד במטח קצר) | "
+    "קרקע ו-48 שע' = רוויה מורידה סף שיטפון | "
+    "חלון הגעה = הערכת זמן לגל הראשון | "
+    "חומרה: 🟡 בינוני · 🟠 גבוה · 🔴 גבוה מאוד"
 )
 
 
@@ -68,6 +77,38 @@ def build_admin_inline_keyboard(stream_id: str) -> dict[str, Any]:
             ],
         ]
     }
+
+
+def build_alert_live_info_keyboard(
+    stream_id: str,
+    *,
+    bot_username: Optional[str] = None,
+) -> dict[str, Any]:
+    """Build inline keyboard attached to channel watch alerts for live station data."""
+    rows: list[list[dict[str, str]]] = []
+    cleaned_user = (bot_username or "").lstrip("@").strip()
+    if cleaned_user:
+        rows.append(
+            [
+                {
+                    "text": "📡 נתונים חיים מכל התחנות באגן (בבוט)",
+                    "url": f"https://t.me/{cleaned_user}?start={stream_id}",
+                }
+            ]
+        )
+    rows.append(
+        [
+            {
+                "text": '🌧️ תצפיות השמ"ט (חי)',
+                "url": "https://ims.gov.il/he/observations",
+            },
+            {
+                "text": "💧 זרימה (רשות המים)",
+                "url": "https://hydro.water.gov.il/",
+            },
+        ]
+    )
+    return {"inline_keyboard": rows}
 
 
 def format_hebrew_alert(evaluation: FloodEvaluation) -> str:
@@ -120,11 +161,13 @@ def format_hebrew_alert(evaluation: FloodEvaluation) -> str:
         lines.append(f"⏱️ <b>חלון הגעה משוער לגשר (שעון ישראל):</b> <b>{eta_str}</b>")
 
     lines.append("")
+    lines.append(ALERT_LEGEND_HE)
+    lines.append("")
     lines.append(SAFETY_DISCLAIMER_HE)
 
     text = "\n".join(lines)
     if len(text) > TELEGRAM_CAPTION_LIMIT:
-        # Preserve header and safety disclaimer while trimming middle if ever needed
+        # Preserve header, legend (when space allows), and safety disclaimer while trimming if needed
         allowed = TELEGRAM_CAPTION_LIMIT - len(SAFETY_DISCLAIMER_HE) - 10
         body = text[:allowed].rsplit("\n", 1)[0]
         text = f"{body}\n\n{SAFETY_DISCLAIMER_HE}"
@@ -232,6 +275,7 @@ class TelegramNotifier:
         evaluation: FloodEvaluation,
         *,
         radar_png: Optional[bytes] = None,
+        bot_username: Optional[str] = None,
         dry_run: bool = False,
         output_dir: Path = Path("output"),
     ) -> DeliveryResult:
@@ -262,8 +306,18 @@ class TelegramNotifier:
                 error=err,
             )
 
+        resolved_username = (bot_username or "").lstrip("@") or self.get_bot_username()
+        reply_markup = build_alert_live_info_keyboard(
+            evaluation.stream_id,
+            bot_username=resolved_username,
+        )
+
         if radar_png:
-            ok, msg_id, photo_err = self._send_photo(message_text, radar_png)
+            ok, msg_id, photo_err = self._send_photo(
+                message_text,
+                radar_png,
+                reply_markup=reply_markup,
+            )
             if ok:
                 return DeliveryResult(
                     delivered=True,
@@ -275,7 +329,11 @@ class TelegramNotifier:
                 "Telegram sendPhoto failed (%s); falling back to sendMessage.", photo_err
             )
 
-        ok, msg_id, msg_err = self._send_message(self.channel_id, message_text)
+        ok, msg_id, msg_err = self._send_message(
+            self.channel_id,
+            message_text,
+            reply_markup=reply_markup,
+        )
         if ok:
             return DeliveryResult(
                 delivered=True,
@@ -619,6 +677,54 @@ class TelegramNotifier:
             logger.warning("Failed to pin dashboard message %s: %s", message_id, exc)
             return False
 
+    def get_pinned_dashboard_message_id(self) -> tuple[bool, Optional[int]]:
+        """Query Telegram getChat to locate an already-pinned dashboard message in the channel.
+
+        Returns (checked_ok, message_id):
+          - (True, msg_id) if the channel's pinned message is our live status dashboard.
+          - (True, None) if getChat succeeded and no dashboard message is currently pinned.
+          - (False, None) if getChat failed (network/API error).
+        """
+        if not self.bot_token or not self.channel_id:
+            return False, None
+
+        url = f"{self.api_base}/bot{self.bot_token}/getChat"
+        try:
+            response = request_with_retry(
+                self._client,
+                "GET",
+                url,
+                params={"chat_id": self.channel_id},
+                max_retries=1,
+            )
+            if response.status_code != 200:
+                logger.warning("Telegram getChat returned HTTP %s", response.status_code)
+                return False, None
+            body = response.json()
+            if not body.get("ok"):
+                logger.warning(
+                    "Telegram getChat returned ok=false: %s",
+                    body.get("description"),
+                )
+                return False, None
+            result = body.get("result")
+            if not isinstance(result, dict):
+                return True, None
+            pinned = result.get("pinned_message")
+            if not isinstance(pinned, dict):
+                return True, None
+            pinned_text = str(pinned.get("text") or "")
+            pinned_id = pinned.get("message_id")
+            if "לוח מצב" in pinned_text and pinned_id is not None:
+                try:
+                    return True, int(pinned_id)
+                except (TypeError, ValueError):
+                    return True, None
+            return True, None
+        except Exception as exc:
+            logger.warning("Telegram getChat failed: %s", exc)
+            return False, None
+
     def upsert_channel_dashboard(
         self,
         text: str,
@@ -627,7 +733,7 @@ class TelegramNotifier:
         bot_username: Optional[str] = None,
         dry_run: bool = False,
     ) -> DeliveryResult:
-        """Silently edit the pinned live channel dashboard, or post & pin it if absent."""
+        """Silently edit the pinned live channel dashboard, or post & pin it once if absent."""
         resolved_username = (bot_username or "").lstrip("@") or (
             None if dry_run else self.get_bot_username()
         )
@@ -666,10 +772,19 @@ class TelegramNotifier:
                 error="BOT_TOKEN and TELEGRAM_CHANNEL_ID must be set to update channel dashboard.",
             )
 
-        if existing_message_id is not None:
+        # Prefer the channel's currently pinned dashboard message so we always edit it in place
+        # even after a cold cache / fresh state.db, and fall back to the saved message_id.
+        pinned_ok, pinned_id = self.get_pinned_dashboard_message_id()
+        candidate_ids: list[int] = []
+        if pinned_id is not None:
+            candidate_ids.append(pinned_id)
+        if existing_message_id is not None and existing_message_id not in candidate_ids:
+            candidate_ids.append(existing_message_id)
+
+        for target_id in candidate_ids:
             ok, edit_err = self.edit_message_text(
                 self.channel_id,
-                existing_message_id,
+                target_id,
                 text,
                 reply_markup=reply_markup,
             )
@@ -678,14 +793,43 @@ class TelegramNotifier:
                     delivered=True,
                     method="editMessageText",
                     message_text=text,
-                    message_id=existing_message_id,
+                    message_id=target_id,
                 )
-            logger.warning(
-                "Could not edit existing channel dashboard message %s (%s); posting a fresh pinned dashboard.",
-                existing_message_id,
+            if _is_message_missing_error(edit_err):
+                logger.warning(
+                    "Channel dashboard message %s no longer exists (%s).",
+                    target_id,
+                    edit_err,
+                )
+                continue
+            # Never spam the channel with a new summary message when editing fails for
+            # permissions, rate-limiting, or transient network reasons.
+            logger.error(
+                "Could not edit pinned channel dashboard message %s (%s); "
+                "skipping sendMessage to avoid posting duplicate summaries "
+                "(ensure the bot has 'Edit Messages' permission in the channel).",
+                target_id,
                 edit_err,
             )
+            return DeliveryResult(
+                delivered=False,
+                method="failed",
+                message_text=text,
+                message_id=target_id,
+                error=edit_err,
+            )
 
+        if not pinned_ok:
+            err = "Unable to verify existing pinned dashboard via getChat; refusing to post a duplicate summary."
+            logger.warning(err)
+            return DeliveryResult(
+                delivered=False,
+                method="failed",
+                message_text=text,
+                error=err,
+            )
+
+        # Only post & pin a fresh dashboard when none exists in the channel at all.
         ok, msg_id, err = self._send_message(
             self.channel_id,
             text,
@@ -718,6 +862,42 @@ class TelegramNotifier:
             error=err,
         )
 
+    def delete_message(
+        self,
+        chat_id: str | int,
+        message_id: int,
+    ) -> bool:
+        """Delete a message from a Telegram channel/chat (treats already-deleted as success)."""
+        if not self.bot_token:
+            return False
+
+        url = f"{self.api_base}/bot{self.bot_token}/deleteMessage"
+        try:
+            response = request_with_retry(
+                self._client,
+                "POST",
+                url,
+                json={"chat_id": chat_id, "message_id": message_id},
+                max_retries=1,
+            )
+            body = response.json() if response.content else {}
+            if response.status_code == 200 and body.get("ok"):
+                return True
+            desc = str(body.get("description", f"HTTP {response.status_code}"))
+            lowered = desc.lower()
+            if "message to delete not found" in lowered or "message_id_invalid" in lowered:
+                return True
+            logger.warning(
+                "Failed to delete message %s in %s: %s",
+                message_id,
+                chat_id,
+                desc,
+            )
+            return False
+        except Exception as exc:
+            logger.warning("Failed to delete message %s in %s: %s", message_id, chat_id, exc)
+            return False
+
     def clear_inline_keyboard(
         self,
         chat_id: str | int,
@@ -749,18 +929,23 @@ class TelegramNotifier:
         self,
         caption: str,
         png_bytes: bytes,
+        *,
+        reply_markup: Optional[dict[str, Any]] = None,
     ) -> tuple[bool, Optional[int], Optional[str]]:
         url = f"{self.api_base}/bot{self.bot_token}/sendPhoto"
+        data: dict[str, Any] = {
+            "chat_id": self.channel_id,
+            "caption": caption,
+            "parse_mode": "HTML",
+        }
+        if reply_markup is not None:
+            data["reply_markup"] = json.dumps(reply_markup, ensure_ascii=False)
         try:
             response = request_with_retry(
                 self._client,
                 "POST",
                 url,
-                data={
-                    "chat_id": self.channel_id,
-                    "caption": caption,
-                    "parse_mode": "HTML",
-                },
+                data=data,
                 files={"photo": ("radar.png", png_bytes, "image/png")},
                 max_retries=self.max_retries,
             )
@@ -813,6 +998,17 @@ class TelegramNotifier:
             return False, None, f"HTTP {response.status_code}: {response.text[:200]}"
         except Exception as exc:
             return False, None, str(exc)
+
+
+def _is_message_missing_error(error_desc: Optional[str]) -> bool:
+    """Return True only when Telegram confirms the target message no longer exists."""
+    if not error_desc:
+        return False
+    lowered = error_desc.lower()
+    return (
+        "message to edit not found" in lowered
+        or "message_id_invalid" in lowered
+    )
 
 
 def _extract_message_id(body: dict[str, Any]) -> Optional[int]:

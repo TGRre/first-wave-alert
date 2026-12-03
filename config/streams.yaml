@@ -1,11 +1,12 @@
 # First Wave Alert - Nationwide Israel Hydrometric Watershed Registry
 # --------------------------------------------------------------------
-# Covers 92 monitored natural streams across all 8 regions of Israel:
+# Covers 96 monitored natural streams across all 8 regions of Israel:
 #   - Every unique natural stream with an active Israel Water Authority hydrometric station
 #     (sourced from data.gov.il hydro_station catalog) + flagship Nahal Og.
 #   - Spatially intersected with official GovMap Layer 142 (aganim50) drainage basins
 #     and live active 10-minute IMS rain stations (with verified rain_channel_id).
 #   - Calibrated geology/soil profiles, ERA5 soil-moisture thresholds, and RSS keywords.
+
 
 streams:
 - id: nahal_og
@@ -168,7 +169,8 @@ streams:
   basin_he: 'אגן נחל צין (GovMap #55)'
   basin_area_km2: 1357.6
   observation_point_name: חניון עין עבדת העליון — מרפסת תצפית עין מעריף
-  access_he: כביש 40 (7 ק"מ דרומית לשדה בוקר) — כביש גישה וחניון סלולים עד מרפסת התצפית על המפל (רכב פרטי)
+  access_he: 'כביש 40 (7 ק"מ דרומית לשדה בוקר) — כביש גישה וחניון סלולים עד מרפסת התצפית על המפל (רכב פרטי). טיפ מדריך: גם "מרפסת נחל צין" (כביש
+    90, 10 ק"מ דרומית לצומת הערבה) נגישה לרכב פרטי עד מבנה מקורות + 1.5 ק"מ הליכה (ההמשך 4x4 בלבד)'
   geology_he: קירטון לבן וצור (רמת עבדת) + קרום לס אטום -> נאטם במהירות בגשם ומייצר מפל שיטפון עוצמתי
   watershed_center:
     lat: 30.8175
@@ -222,17 +224,16 @@ streams:
   region_he: גולן וחרמון
   basin_he: 'אגן חרמון (GovMap #3)'
   basin_area_km2: 131.0
-  observation_point_name: אזור תחנת מדידה חרמון - שאר ישוב
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת חרמון - שאר ישוב — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: בזלת אטומה (רמת הגולן) וגיר קארסטי (מורדות החרמון) עם קרקעות בזלת כהות — קולטות גשם ראשון ואז מייצרות זרימות
-    שוצפות
+  observation_point_name: מרפסת מפל הבניאס (שמורת טבע נחל חרמון — מתחם המפל)
+  access_he: כביש 99 -> חניון סלול של מתחם מפל הבניאס + 5 דק' הליכה קלה למרפסת העץ מעל המפל (רכב פרטי; כניסה בתשלום/מטמון)
+  geology_he: בזלת אטומה (רמת הגולן) וגיר קארסטי (מורדות החרמון) עם קרקעות בזלת כהות — קולטות גשם ראשון ואז מייצרות זרימות שוצפות
   watershed_center:
     lat: 33.2643
     lon: 35.7462
     radar_zoom: 11
   observation_point_coords:
-    lat: 33.2284
-    lon: 35.6572
+    lat: 33.2472
+    lon: 35.6939
   ims_rss_keywords:
   - רמת הגולן
   - גולן
@@ -258,7 +259,7 @@ streams:
     name_he: חרמון - שאר ישוב
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: &id001
+  thresholds:
     dry_soil:
       min_mm_30m: 10.5
       min_mm_60m: 16.0
@@ -273,17 +274,16 @@ streams:
   region_he: גולן וחרמון
   basin_he: 'אגן ירדן עליון (GovMap #1)'
   basin_area_km2: 608.0
-  observation_point_name: אזור תחנת מדידה שניר - מעיין ברוך
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת שניר - מעיין ברוך — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: בזלת אטומה (רמת הגולן) וגיר קארסטי (מורדות החרמון) עם קרקעות בזלת כהות — קולטות גשם ראשון ואז מייצרות זרימות
-    שוצפות
+  observation_point_name: חניון שמורת טבע נחל שניר (חצבני) על כביש 99
+  access_he: כביש 99 הסלול -> חניון מוסדר של שמורת נחל שניר (רכב פרטי) — שבילי תצפית בטוחים מעל הזרימה (זהירות בסלעים רטובים)
+  geology_he: בזלת אטומה (רמת הגולן) וגיר קארסטי (מורדות החרמון) עם קרקעות בזלת כהות — קולטות גשם ראשון ואז מייצרות זרימות שוצפות
   watershed_center:
     lat: 33.4219
     lon: 35.7738
     radar_zoom: 11
   observation_point_coords:
-    lat: 33.2382
-    lon: 35.6237
+    lat: 33.226
+    lon: 35.615
   ims_rss_keywords:
   - רמת הגולן
   - גולן
@@ -309,24 +309,31 @@ streams:
     name_he: שניר - מעיין ברוך
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id001
+  thresholds:
+    dry_soil:
+      min_mm_30m: 10.5
+      min_mm_60m: 16.0
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 12.0
+    soil_moisture_wet_threshold: 0.28
+    soil_saturation_48h_mm: 20.0
   cooldown_minutes: 180
 - id: nahal_dan
   name_he: נחל דן
   region_he: גולן וחרמון
   basin_he: 'אגן דן (GovMap #4)'
   basin_area_km2: 14.2
-  observation_point_name: אזור תחנת מדידה דן - שמורת הטבע
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת דן - שמורת הטבע — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: בזלת אטומה (רמת הגולן) וגיר קארסטי (מורדות החרמון) עם קרקעות בזלת כהות — קולטות גשם ראשון ואז מייצרות זרימות
-    שוצפות
+  observation_point_name: חניון שמורת טבע תל דן
+  access_he: כביש 99 (ליד קיבוץ דן) -> כביש וחניון סלולים של שמורת תל דן (רכב פרטי) — מסלול מונגש מעל פלגי הדן
+  geology_he: בזלת אטומה (רמת הגולן) וגיר קארסטי (מורדות החרמון) עם קרקעות בזלת כהות — קולטות גשם ראשון ואז מייצרות זרימות שוצפות
   watershed_center:
     lat: 33.2428
     lon: 35.6542
     radar_zoom: 11
   observation_point_coords:
-    lat: 33.2449
-    lon: 35.6468
+    lat: 33.2481
+    lon: 35.6519
   ims_rss_keywords:
   - רמת הגולן
   - גולן
@@ -352,7 +359,15 @@ streams:
     name_he: דן - שמורת הטבע
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id001
+  thresholds:
+    dry_soil:
+      min_mm_30m: 10.5
+      min_mm_60m: 16.0
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 12.0
+    soil_moisture_wet_threshold: 0.28
+    soil_saturation_48h_mm: 20.0
   cooldown_minutes: 180
 - id: nahal_orvim
   name_he: נחל עורבים
@@ -361,8 +376,7 @@ streams:
   basin_area_km2: 44.0
   observation_point_name: אזור תחנת מדידה עורבים - להבות הבשן
   access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת עורבים - להבות הבשן — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: בזלת אטומה (רמת הגולן) וגיר קארסטי (מורדות החרמון) עם קרקעות בזלת כהות — קולטות גשם ראשון ואז מייצרות זרימות
-    שוצפות
+  geology_he: בזלת אטומה (רמת הגולן) וגיר קארסטי (מורדות החרמון) עם קרקעות בזלת כהות — קולטות גשם ראשון ואז מייצרות זרימות שוצפות
   watershed_center:
     lat: 33.1271
     lon: 35.5976
@@ -401,24 +415,31 @@ streams:
     name_he: עורבים - להבות הבשן
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id001
+  thresholds:
+    dry_soil:
+      min_mm_30m: 10.5
+      min_mm_60m: 16.0
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 12.0
+    soil_moisture_wet_threshold: 0.28
+    soil_saturation_48h_mm: 20.0
   cooldown_minutes: 180
 - id: nahal_meshushim
   name_he: נחל משושים
   region_he: גולן וחרמון
   basin_he: 'אגן כנרת - מזרח (GovMap #5)'
   basin_area_km2: 160.0
-  observation_point_name: אזור תחנת מדידה משושים - דרדרה
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת משושים - דרדרה — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: בזלת אטומה (רמת הגולן) וגיר קארסטי (מורדות החרמון) עם קרקעות בזלת כהות — קולטות גשם ראשון ואז מייצרות זרימות
-    שוצפות
+  observation_point_name: גשר אריק וכביש 87 (שפך נחלי הגולן לכנרת)
+  access_he: כביש 87 הסלול — חנייה במפרצים מוסדרים ליד גשר אריק/גשר משושים (רכב פרטי; המסלול הרגלי לבריכת המשושים נסגר בזרימה חזקה)
+  geology_he: בזלת אטומה (רמת הגולן) וגיר קארסטי (מורדות החרמון) עם קרקעות בזלת כהות — קולטות גשם ראשון ואז מייצרות זרימות שוצפות
   watershed_center:
     lat: 32.8902
     lon: 35.7164
     radar_zoom: 11
   observation_point_coords:
-    lat: 32.9076
-    lon: 35.6452
+    lat: 32.9015
+    lon: 35.6132
   ims_rss_keywords:
   - רמת הגולן
   - גולן
@@ -450,17 +471,24 @@ streams:
     name_he: משושים - דרדרה
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id001
+  thresholds:
+    dry_soil:
+      min_mm_30m: 10.5
+      min_mm_60m: 16.0
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 12.0
+    soil_moisture_wet_threshold: 0.28
+    soil_saturation_48h_mm: 20.0
   cooldown_minutes: 180
 - id: nahal_yehudiya
   name_he: נחל יהודיה
   region_he: גולן וחרמון
   basin_he: 'אגן כנרת - מזרח (GovMap #5)'
   basin_area_km2: 81.0
-  observation_point_name: אזור תחנת מדידה יהודיה - בכביש בית צידה
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת יהודיה - בכביש בית צידה — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: בזלת אטומה (רמת הגולן) וגיר קארסטי (מורדות החרמון) עם קרקעות בזלת כהות — קולטות גשם ראשון ואז מייצרות זרימות
-    שוצפות
+  observation_point_name: גשר יהודיה על כביש 87 וחניון שמורת יהודיה
+  access_he: כביש 87 / כביש 888 הסלולים עד הגשר או חניון השמורה (רכב פרטי; הירידה לקניון נסגרת בזרימות חורף חזקות)
+  geology_he: בזלת אטומה (רמת הגולן) וגיר קארסטי (מורדות החרמון) עם קרקעות בזלת כהות — קולטות גשם ראשון ואז מייצרות זרימות שוצפות
   watershed_center:
     lat: 32.8902
     lon: 35.7164
@@ -499,24 +527,31 @@ streams:
     name_he: יהודיה - בכביש בית צידה
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id001
+  thresholds:
+    dry_soil:
+      min_mm_30m: 10.5
+      min_mm_60m: 16.0
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 12.0
+    soil_moisture_wet_threshold: 0.28
+    soil_saturation_48h_mm: 20.0
   cooldown_minutes: 180
 - id: nahal_daliot
   name_he: נחל דליות
   region_he: גולן וחרמון
   basin_he: 'אגן כנרת - מזרח (GovMap #5)'
   basin_area_km2: 109.0
-  observation_point_name: אזור תחנת מדידה דליות - בכביש בית צידה
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת דליות - בכביש בית צידה — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: בזלת אטומה (רמת הגולן) וגיר קארסטי (מורדות החרמון) עם קרקעות בזלת כהות — קולטות גשם ראשון ואז מייצרות זרימות
-    שוצפות
+  observation_point_name: תצפית מפל גמלא (שמורת טבע גמלא — מפל 51 מ')
+  access_he: כביש 808 -> כביש גישה וחניון סלולים בשמורת גמלא + שביל מונגש לתצפית מפל גמלא מעל קניון נחל דליות (רכב פרטי)
+  geology_he: בזלת אטומה (רמת הגולן) וגיר קארסטי (מורדות החרמון) עם קרקעות בזלת כהות — קולטות גשם ראשון ואז מייצרות זרימות שוצפות
   watershed_center:
     lat: 32.8902
     lon: 35.7164
     radar_zoom: 11
   observation_point_coords:
-    lat: 32.8892
-    lon: 35.6587
+    lat: 32.9025
+    lon: 35.7407
   ims_rss_keywords:
   - רמת הגולן
   - גולן
@@ -548,7 +583,15 @@ streams:
     name_he: דליות - בכביש בית צידה
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id001
+  thresholds:
+    dry_soil:
+      min_mm_30m: 10.5
+      min_mm_60m: 16.0
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 12.0
+    soil_moisture_wet_threshold: 0.28
+    soil_saturation_48h_mm: 20.0
   cooldown_minutes: 180
 - id: nahal_samakh
   name_he: נחל סמך
@@ -557,8 +600,7 @@ streams:
   basin_area_km2: 101.0
   observation_point_name: אזור תחנת מדידה סמך (דגה) - קו רום 200- מ'
   access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת סמך (דגה) - קו רום 200- מ' — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: בזלת אטומה (רמת הגולן) וגיר קארסטי (מורדות החרמון) עם קרקעות בזלת כהות — קולטות גשם ראשון ואז מייצרות זרימות
-    שוצפות
+  geology_he: בזלת אטומה (רמת הגולן) וגיר קארסטי (מורדות החרמון) עם קרקעות בזלת כהות — קולטות גשם ראשון ואז מייצרות זרימות שוצפות
   watershed_center:
     lat: 32.8902
     lon: 35.7164
@@ -597,24 +639,31 @@ streams:
     name_he: סמך (דגה) - קו רום 200- מ'
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id001
+  thresholds:
+    dry_soil:
+      min_mm_30m: 10.5
+      min_mm_60m: 16.0
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 12.0
+    soil_moisture_wet_threshold: 0.28
+    soil_saturation_48h_mm: 20.0
   cooldown_minutes: 180
 - id: nahar_yarden_elyon
   name_he: נהר הירדן (גשר הפקק)
   region_he: גולן וחרמון
   basin_he: 'אגן ירדן עליון (GovMap #2)'
   basin_area_km2: 1404.0
-  observation_point_name: אזור תחנת מדידה ירדן - גשר הפקק
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת ירדן - גשר הפקק — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: בזלת אטומה (רמת הגולן) וגיר קארסטי (מורדות החרמון) עם קרקעות בזלת כהות — קולטות גשם ראשון ואז מייצרות זרימות
-    שוצפות
+  observation_point_name: גשר הפקק (גשר ש"ן) על נהר הירדן
+  access_he: כביש 918 הסלול עד גשר הפקק וחניוני המטיילים הסמוכים (רכב פרטי; גם גשר אריק בכביש 87 מצוין לצפייה)
+  geology_he: בזלת אטומה (רמת הגולן) וגיר קארסטי (מורדות החרמון) עם קרקעות בזלת כהות — קולטות גשם ראשון ואז מייצרות זרימות שוצפות
   watershed_center:
     lat: 33.1271
     lon: 35.5976
     radar_zoom: 11
   observation_point_coords:
-    lat: 33.0402
-    lon: 35.6285
+    lat: 33.1184
+    lon: 35.6477
   ims_rss_keywords:
   - רמת הגולן
   - גולן
@@ -646,23 +695,31 @@ streams:
     name_he: ירדן - גשר הפקק
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id001
+  thresholds:
+    dry_soil:
+      min_mm_30m: 10.5
+      min_mm_60m: 16.0
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 12.0
+    soil_moisture_wet_threshold: 0.28
+    soil_saturation_48h_mm: 20.0
   cooldown_minutes: 180
 - id: nahal_ayun
   name_he: נחל עיון
   region_he: גליל עליון ומערבי
   basin_he: 'אגן ירדן עליון (GovMap #2)'
   basin_area_km2: 31.0
-  observation_point_name: אזור תחנת מדידה עיון - מטולה
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת עיון - מטולה — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: מפל התנור — חניון דרומי שמורת נחל עיון
+  access_he: כביש 90 (לפני מטולה) -> חניון סלול של החניון הדרומי + 5 דק' הליכה קלה למפל התנור בגובה 30 מ' (רכב פרטי)
   geology_he: גיר ודולומיט קארסטיים (חבורת יהודה) עם קרקע טרה-רוסה ורנדזינה — מחלחלים בתחילת החורף וזורמים בעוצמה לאחר רוויה
   watershed_center:
     lat: 33.1271
     lon: 35.5976
     radar_zoom: 11
   observation_point_coords:
-    lat: 33.2828
-    lon: 35.5819
+    lat: 33.2697
+    lon: 35.5823
   ims_rss_keywords:
   - גליל עליון
   - גליל מערבי
@@ -693,7 +750,7 @@ streams:
     name_he: עיון - מטולה
     flow_threshold_m3s: 1.2
     level_jump_cm: 20.0
-  thresholds: &id002
+  thresholds:
     dry_soil:
       min_mm_30m: 12.0
       min_mm_60m: 18.0
@@ -748,7 +805,15 @@ streams:
     name_he: קליל-חדשה
     flow_threshold_m3s: 1.2
     level_jump_cm: 20.0
-  thresholds: *id002
+  thresholds:
+    dry_soil:
+      min_mm_30m: 12.0
+      min_mm_60m: 18.0
+    wet_soil:
+      min_mm_30m: 8.5
+      min_mm_60m: 13.0
+    soil_moisture_wet_threshold: 0.3
+    soil_saturation_48h_mm: 22.0
   cooldown_minutes: 180
 - id: nahal_dishon
   name_he: נחל דישון
@@ -795,7 +860,15 @@ streams:
     name_he: דישון - כביש מטולה ראש פינה
     flow_threshold_m3s: 1.2
     level_jump_cm: 20.0
-  thresholds: *id002
+  thresholds:
+    dry_soil:
+      min_mm_30m: 12.0
+      min_mm_60m: 18.0
+    wet_soil:
+      min_mm_30m: 8.5
+      min_mm_60m: 13.0
+    soil_moisture_wet_threshold: 0.3
+    soil_saturation_48h_mm: 22.0
   cooldown_minutes: 180
 - id: nahal_hazor
   name_he: נחל חצור
@@ -842,23 +915,31 @@ streams:
     name_he: חצור - איילת השחר
     flow_threshold_m3s: 1.2
     level_jump_cm: 20.0
-  thresholds: *id002
+  thresholds:
+    dry_soil:
+      min_mm_30m: 12.0
+      min_mm_60m: 18.0
+    wet_soil:
+      min_mm_30m: 8.5
+      min_mm_60m: 13.0
+    soil_moisture_wet_threshold: 0.3
+    soil_saturation_48h_mm: 22.0
   cooldown_minutes: 180
 - id: nahal_amud
   name_he: נחל עמוד
   region_he: גליל עליון ומערבי
   basin_he: 'אגן כנרת - מערב (GovMap #14)'
   basin_area_km2: 126.0
-  observation_point_name: אזור תחנת מדידה עמוד - כביש טבריה-ראש פינה
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת עמוד - כביש טבריה-ראש פינה — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: מבואת שמורת נחל עמוד (כביש 866) וגשר כביש 90
+  access_he: כביש 866 -> חניון סלול של שמורת נחל עמוד העליון, או צפייה מגשר כביש 90 (רכב פרטי; הירידה לאפיק חלקה בגשם)
   geology_he: גיר ודולומיט קארסטיים (חבורת יהודה) עם קרקע טרה-רוסה ורנדזינה — מחלחלים בתחילת החורף וזורמים בעוצמה לאחר רוויה
   watershed_center:
     lat: 32.8918
     lon: 35.4679
     radar_zoom: 11
   observation_point_coords:
-    lat: 32.8567
-    lon: 35.5239
+    lat: 32.9332
+    lon: 35.4851
   ims_rss_keywords:
   - גליל עליון
   - גליל מערבי
@@ -889,23 +970,31 @@ streams:
     name_he: עמוד - כביש טבריה-ראש פינה
     flow_threshold_m3s: 1.2
     level_jump_cm: 20.0
-  thresholds: *id002
+  thresholds:
+    dry_soil:
+      min_mm_30m: 12.0
+      min_mm_60m: 18.0
+    wet_soil:
+      min_mm_30m: 8.5
+      min_mm_60m: 13.0
+    soil_moisture_wet_threshold: 0.3
+    soil_saturation_48h_mm: 22.0
   cooldown_minutes: 180
 - id: nahal_tzalmon
   name_he: נחל צלמון
   region_he: גליל עליון ומערבי
   basin_he: 'אגן כנרת - מערב (GovMap #14)'
   basin_area_km2: 100.0
-  observation_point_name: אזור תחנת מדידה צלמון - כביש טבריה-ראש פינה
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת צלמון - כביש טבריה-ראש פינה — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: גן לאומי נחל צלמון (חניון טחנות הקמח, כביש 804)
+  access_he: כביש 804 -> כניסה מסודרת לחניון גן לאומי נחל צלמון (רכב פרטי; ראו גם מפלי פרוד במעלה הנחל על כביש 866)
   geology_he: גיר ודולומיט קארסטיים (חבורת יהודה) עם קרקע טרה-רוסה ורנדזינה — מחלחלים בתחילת החורף וזורמים בעוצמה לאחר רוויה
   watershed_center:
     lat: 32.8918
     lon: 35.4679
     radar_zoom: 11
   observation_point_coords:
-    lat: 32.8454
-    lon: 35.5137
+    lat: 32.9091
+    lon: 35.3729
   ims_rss_keywords:
   - גליל עליון
   - גליל מערבי
@@ -936,23 +1025,31 @@ streams:
     name_he: צלמון - כביש טבריה-ראש פינה
     flow_threshold_m3s: 1.2
     level_jump_cm: 20.0
-  thresholds: *id002
+  thresholds:
+    dry_soil:
+      min_mm_30m: 12.0
+      min_mm_60m: 18.0
+    wet_soil:
+      min_mm_30m: 8.5
+      min_mm_60m: 13.0
+    soil_moisture_wet_threshold: 0.3
+    soil_saturation_48h_mm: 22.0
   cooldown_minutes: 180
 - id: nahal_kziv
   name_he: נחל כזיב
   region_he: גליל עליון ומערבי
   basin_he: 'אגן כזיב (GovMap #9)'
   basin_area_km2: 130.0
-  observation_point_name: אזור תחנת מדידה כזיב - גשר הזיו
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת כזיב - גשר הזיו — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: מצפור המונפורט — פארק גורן
+  access_he: כביש 899 -> כניסה סלולה לפארק גורן עד רחבת החנייה של מצפה מונפורט מעל קניון נחל כזיב (רכב פרטי)
   geology_he: גיר ודולומיט קארסטיים (חבורת יהודה) עם קרקע טרה-רוסה ורנדזינה — מחלחלים בתחילת החורף וזורמים בעוצמה לאחר רוויה
   watershed_center:
     lat: 33.0151
     lon: 35.2713
     radar_zoom: 11
   observation_point_coords:
-    lat: 33.051
-    lon: 35.1059
+    lat: 33.0456
+    lon: 35.2344
   ims_rss_keywords:
   - גליל עליון
   - גליל מערבי
@@ -977,7 +1074,15 @@ streams:
     name_he: כזיב - גשר הזיו
     flow_threshold_m3s: 1.2
     level_jump_cm: 20.0
-  thresholds: *id002
+  thresholds:
+    dry_soil:
+      min_mm_30m: 12.0
+      min_mm_60m: 18.0
+    wet_soil:
+      min_mm_30m: 8.5
+      min_mm_60m: 13.0
+    soil_moisture_wet_threshold: 0.3
+    soil_saturation_48h_mm: 22.0
   cooldown_minutes: 180
 - id: nahal_gaaton
   name_he: נחל געתון
@@ -1018,7 +1123,15 @@ streams:
     name_he: געתון - בן עמי
     flow_threshold_m3s: 1.2
     level_jump_cm: 20.0
-  thresholds: *id002
+  thresholds:
+    dry_soil:
+      min_mm_30m: 12.0
+      min_mm_60m: 18.0
+    wet_soil:
+      min_mm_30m: 8.5
+      min_mm_60m: 13.0
+    soil_moisture_wet_threshold: 0.3
+    soil_saturation_48h_mm: 22.0
   cooldown_minutes: 180
 - id: nahal_beit_haemek
   name_he: נחל בית העמק
@@ -1065,7 +1178,15 @@ streams:
     name_he: בית העמק - שבי ציון
     flow_threshold_m3s: 1.2
     level_jump_cm: 20.0
-  thresholds: *id002
+  thresholds:
+    dry_soil:
+      min_mm_30m: 12.0
+      min_mm_60m: 18.0
+    wet_soil:
+      min_mm_30m: 8.5
+      min_mm_60m: 13.0
+    soil_moisture_wet_threshold: 0.3
+    soil_saturation_48h_mm: 22.0
   cooldown_minutes: 180
 - id: nahal_hilazon
   name_he: נחל חלזון
@@ -1112,7 +1233,15 @@ streams:
     name_he: חלזון -ליד יסעור
     flow_threshold_m3s: 1.2
     level_jump_cm: 20.0
-  thresholds: *id002
+  thresholds:
+    dry_soil:
+      min_mm_30m: 12.0
+      min_mm_60m: 18.0
+    wet_soil:
+      min_mm_30m: 8.5
+      min_mm_60m: 13.0
+    soil_moisture_wet_threshold: 0.3
+    soil_saturation_48h_mm: 22.0
   cooldown_minutes: 180
 - id: nahal_yavneel
   name_he: נחל יבנאל
@@ -1155,7 +1284,7 @@ streams:
     name_he: יבנאל
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: &id003
+  thresholds:
     dry_soil:
       min_mm_30m: 11.5
       min_mm_60m: 17.5
@@ -1212,23 +1341,31 @@ streams:
     name_he: קישון - מחצבה
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id003
+  thresholds:
+    dry_soil:
+      min_mm_30m: 11.5
+      min_mm_60m: 17.5
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 12.5
+    soil_moisture_wet_threshold: 0.29
+    soil_saturation_48h_mm: 20.0
   cooldown_minutes: 180
 - id: nahal_tzipori
   name_he: נחל ציפורי
   region_he: גליל תחתון, עמקים וכרמל
   basin_he: 'אגן קישון (GovMap #21)'
   basin_area_km2: 246.0
-  observation_point_name: אזור תחנת מדידה ציפורי - תל עליל
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת ציפורי - תל עליל — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: טחנת הנזירים — מבואת ראס עלי
+  access_he: כביש 762 -> חניון מוסדר במבואת ראס עלי + הליכה קצרה בטיילת הסלולה אל טחנת הנזירים והמפלון (רכב פרטי)
   geology_he: גיר, קירטון וקרקעות סחף חרסיתיות (גרומוסול) בעמקים ובכרמל — נאטמות במהירות לאחר רוויה וגורמות להצפות ערוצים
   watershed_center:
     lat: 32.639
     lon: 35.2488
     radar_zoom: 11
   observation_point_coords:
-    lat: 32.7697
-    lon: 35.1541
+    lat: 32.742
+    lon: 35.0789
   ims_rss_keywords:
   - גליל תחתון
   - עמק יזרעאל
@@ -1261,23 +1398,31 @@ streams:
     name_he: ציפורי - תל עליל
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id003
+  thresholds:
+    dry_soil:
+      min_mm_30m: 11.5
+      min_mm_60m: 17.5
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 12.5
+    soil_moisture_wet_threshold: 0.29
+    soil_saturation_48h_mm: 20.0
   cooldown_minutes: 180
 - id: nahal_harod
   name_he: נחל חרוד
   region_he: גליל תחתון, עמקים וכרמל
   basin_he: 'אגן חרוד (GovMap #35)'
   basin_area_km2: 181.0
-  observation_point_name: אזור תחנת מדידה חרוד - בית שאן ליד כביש 90
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת חרוד - בית שאן ליד כביש 90 — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: גשר הקנטרה — פארק נחל חרוד
+  access_he: כביש 669 -> דרך הגישה המסודרת לחניון גשר הקנטרה (רכב פרטי; היצמדו לשילוט מכביש 669 ולא לדרכים חקלאיות; הכניסה למים אסורה)
   geology_he: גיר, קירטון וקרקעות סחף חרסיתיות (גרומוסול) בעמקים ובכרמל — נאטמות במהירות לאחר רוויה וגורמות להצפות ערוצים
   watershed_center:
     lat: 32.5588
     lon: 35.406
     radar_zoom: 11
   observation_point_coords:
-    lat: 32.5061
-    lon: 35.5178
+    lat: 32.5094
+    lon: 35.4753
   ims_rss_keywords:
   - גליל תחתון
   - עמק יזרעאל
@@ -1310,23 +1455,31 @@ streams:
     name_he: חרוד - בית שאן ליד כביש 90
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id003
+  thresholds:
+    dry_soil:
+      min_mm_30m: 11.5
+      min_mm_60m: 17.5
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 12.5
+    soil_moisture_wet_threshold: 0.29
+    soil_saturation_48h_mm: 20.0
   cooldown_minutes: 180
 - id: nahar_yarden_tahton
   name_he: נהר הירדן התחתון (גשר הישנה)
   region_he: גליל תחתון, עמקים וכרמל
   basin_he: 'אגן ירדן תחתון (GovMap #29)'
   basin_area_km2: 9400.0
-  observation_point_name: אזור תחנת מדידה ירדן - עי גשר הישנה
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת ירדן - עי גשר הישנה — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: אתר נהריים בגשר הישנה (ליד קיבוץ גשר)
+  access_he: כביש 90 -> כניסה סלולה וחניון מוסדר לאתר נהריים בגשר (רכב פרטי)
   geology_he: גיר, קירטון וקרקעות סחף חרסיתיות (גרומוסול) בעמקים ובכרמל — נאטמות במהירות לאחר רוויה וגורמות להצפות ערוצים
   watershed_center:
     lat: 32.657
     lon: 35.5556
     radar_zoom: 11
   observation_point_coords:
-    lat: 32.6241
-    lon: 35.5622
+    lat: 32.6395
+    lon: 35.5645
   ims_rss_keywords:
   - גליל תחתון
   - עמק יזרעאל
@@ -1353,7 +1506,15 @@ streams:
     name_he: ירדן - עי גשר הישנה
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id003
+  thresholds:
+    dry_soil:
+      min_mm_30m: 11.5
+      min_mm_60m: 17.5
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 12.5
+    soil_moisture_wet_threshold: 0.29
+    soil_saturation_48h_mm: 20.0
   cooldown_minutes: 180
 - id: nahal_dalia
   name_he: נחל דליה
@@ -1396,23 +1557,31 @@ streams:
     name_he: דליה - בת שלמה
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id003
+  thresholds:
+    dry_soil:
+      min_mm_30m: 11.5
+      min_mm_60m: 17.5
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 12.5
+    soil_moisture_wet_threshold: 0.29
+    soil_saturation_48h_mm: 20.0
   cooldown_minutes: 180
 - id: nahal_taninim
   name_he: נחל תנינים
   region_he: גליל תחתון, עמקים וכרמל
   basin_he: 'אגן תנינים (GovMap #38)'
   basin_area_km2: 51.0
-  observation_point_name: אזור תחנת מדידה תנינים - עמיקם
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת תנינים - עמיקם — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: שמורת טבע נחל תנינים — הסכר הרומי
+  access_he: כביש 4 -> כניסה סלולה וחניון מוסדר לשמורת נחל תנינים (רכב פרטי; גשרוני עץ בטוחים מעל הסכר; להימנע משבילי רמות מנשה הבוציים)
   geology_he: גיר, קירטון וקרקעות סחף חרסיתיות (גרומוסול) בעמקים ובכרמל — נאטמות במהירות לאחר רוויה וגורמות להצפות ערוצים
   watershed_center:
     lat: 32.5418
     lon: 35.0228
     radar_zoom: 11
   observation_point_coords:
-    lat: 32.5543
-    lon: 35.0089
+    lat: 32.5266
+    lon: 34.9165
   ims_rss_keywords:
   - גליל תחתון
   - עמק יזרעאל
@@ -1439,7 +1608,15 @@ streams:
     name_he: תנינים - עמיקם
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id003
+  thresholds:
+    dry_soil:
+      min_mm_30m: 11.5
+      min_mm_60m: 17.5
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 12.5
+    soil_moisture_wet_threshold: 0.29
+    soil_saturation_48h_mm: 20.0
   cooldown_minutes: 180
 - id: nahal_ada
   name_he: נחל עדה
@@ -1482,7 +1659,15 @@ streams:
     name_he: עדה - גבעת עדה
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id003
+  thresholds:
+    dry_soil:
+      min_mm_30m: 11.5
+      min_mm_60m: 17.5
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 12.5
+    soil_moisture_wet_threshold: 0.29
+    soil_saturation_48h_mm: 20.0
   cooldown_minutes: 180
 - id: nahal_barkan
   name_he: נחל ברקן
@@ -1525,7 +1710,15 @@ streams:
     name_he: ברקן - כפר גליקסון
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id003
+  thresholds:
+    dry_soil:
+      min_mm_30m: 11.5
+      min_mm_60m: 17.5
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 12.5
+    soil_moisture_wet_threshold: 0.29
+    soil_saturation_48h_mm: 20.0
   cooldown_minutes: 180
 - id: nahal_iron
   name_he: נחל עירון
@@ -1568,23 +1761,31 @@ streams:
     name_he: עירון - שער מנשה
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id003
+  thresholds:
+    dry_soil:
+      min_mm_30m: 11.5
+      min_mm_60m: 17.5
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 12.5
+    soil_moisture_wet_threshold: 0.29
+    soil_saturation_48h_mm: 20.0
   cooldown_minutes: 180
 - id: nahal_hadera
   name_he: נחל חדרה
   region_he: גליל תחתון, עמקים וכרמל
   basin_he: 'אגן חדרה (GovMap #41)'
   basin_area_km2: 579.0
-  observation_point_name: אזור תחנת מדידה חדרה - גן שמואל
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת חדרה - גן שמואל — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: פארק נחל חדרה וגשר המיתרים
+  access_he: כביש 2 -> מחלף אולגה -> חניון סלול של פארק נחל חדרה + טיילת מונגשת לגשר המיתרים מעל שפך הנחל (רכב פרטי)
   geology_he: גיר, קירטון וקרקעות סחף חרסיתיות (גרומוסול) בעמקים ובכרמל — נאטמות במהירות לאחר רוויה וגורמות להצפות ערוצים
   watershed_center:
     lat: 32.4193
     lon: 35.1492
     radar_zoom: 11
   observation_point_coords:
-    lat: 32.4398
-    lon: 34.9547
+    lat: 32.4608
+    lon: 34.8872
   ims_rss_keywords:
   - גליל תחתון
   - עמק יזרעאל
@@ -1611,23 +1812,31 @@ streams:
     name_he: חדרה - גן שמואל
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id003
+  thresholds:
+    dry_soil:
+      min_mm_30m: 11.5
+      min_mm_60m: 17.5
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 12.5
+    soil_moisture_wet_threshold: 0.29
+    soil_saturation_48h_mm: 20.0
   cooldown_minutes: 180
 - id: nahal_alexander
   name_he: נחל אלכסנדר
   region_he: שרון, שומרון ומרכז
   basin_he: 'אגן אלכסנדר (GovMap #46)'
   basin_area_km2: 488.0
-  observation_point_name: אזור תחנת מדידה אלכסנדר - אלישיב
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת אלכסנדר - אלישיב — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: גשר הצבים — פארק צבי הנחל
+  access_he: כביש 4 -> כפר ויתקין -> חניון אספלט צמוד לגשר הצבים וטיילת מונגשת מעל הנחל (רכב פרטי)
   geology_he: אגן עליון של גיר/דולומיט קארסטי (שומרון) המתנקז לקרקעות חמרה, חרסית סחף (גרומוסול) ואזורים עירוניים אטומים במרכז
   watershed_center:
     lat: 32.2903
     lon: 35.065
     radar_zoom: 11
   observation_point_coords:
-    lat: 32.3749
-    lon: 34.9126
+    lat: 32.3865
+    lon: 34.8914
   ims_rss_keywords:
   - מישור החוף
   - המרכז
@@ -1655,7 +1864,7 @@ streams:
     name_he: אלכסנדר - אלישיב
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: &id004
+  thresholds:
     dry_soil:
       min_mm_30m: 11.5
       min_mm_60m: 18.0
@@ -1670,16 +1879,16 @@ streams:
   region_he: שרון, שומרון ומרכז
   basin_he: 'אגן ירקון (GovMap #54)'
   basin_area_km2: 1839.0
-  observation_point_name: אזור תחנת מדידה ירקון - אל מיר
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת ירקון - אל מיר — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: אתר שבע טחנות (פארק הירקון) / גן לאומי תל אפק
+  access_he: חניון סלול בראש ציפור / דרך רוקח ת"א (או חניון גן לאומי תל אפק מכביש 483, רכב פרטי) — סכר ומגלש מים שוצף בחורף
   geology_he: אגן עליון של גיר/דולומיט קארסטי (שומרון) המתנקז לקרקעות חמרה, חרסית סחף (גרומוסול) ואזורים עירוניים אטומים במרכז
   watershed_center:
     lat: 32.0318
     lon: 35.0539
     radar_zoom: 11
   observation_point_coords:
-    lat: 32.1124
-    lon: 34.9172
+    lat: 32.0964
+    lon: 34.8086
   ims_rss_keywords:
   - מישור החוף
   - המרכז
@@ -1713,7 +1922,15 @@ streams:
     name_he: ירקון - אל מיר
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id004
+  thresholds:
+    dry_soil:
+      min_mm_30m: 11.5
+      min_mm_60m: 18.0
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 13.0
+    soil_moisture_wet_threshold: 0.28
+    soil_saturation_48h_mm: 18.0
   cooldown_minutes: 180
 - id: nahal_shilo
   name_he: נחל שילה
@@ -1763,7 +1980,15 @@ streams:
     name_he: שילה - כביש לוד-ראש העין
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id004
+  thresholds:
+    dry_soil:
+      min_mm_30m: 11.5
+      min_mm_60m: 18.0
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 13.0
+    soil_moisture_wet_threshold: 0.28
+    soil_saturation_48h_mm: 18.0
   cooldown_minutes: 180
 - id: nahal_anava
   name_he: נחל ענבה
@@ -1813,7 +2038,15 @@ streams:
     name_he: ענבה
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id004
+  thresholds:
+    dry_soil:
+      min_mm_30m: 11.5
+      min_mm_60m: 18.0
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 13.0
+    soil_moisture_wet_threshold: 0.28
+    soil_saturation_48h_mm: 18.0
   cooldown_minutes: 180
 - id: nahal_ayalon
   name_he: נחל איילון
@@ -1863,7 +2096,15 @@ streams:
     name_he: איילון - לוד בסכר המדידה
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id004
+  thresholds:
+    dry_soil:
+      min_mm_30m: 11.5
+      min_mm_60m: 18.0
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 13.0
+    soil_moisture_wet_threshold: 0.28
+    soil_saturation_48h_mm: 18.0
   cooldown_minutes: 180
 - id: nahal_natuf
   name_he: נחל נטוף
@@ -1913,7 +2154,15 @@ streams:
     name_he: נטוף - צומת אל-על
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id004
+  thresholds:
+    dry_soil:
+      min_mm_30m: 11.5
+      min_mm_60m: 18.0
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 13.0
+    soil_moisture_wet_threshold: 0.28
+    soil_saturation_48h_mm: 18.0
   cooldown_minutes: 180
 - id: nahal_beit_arif
   name_he: נחל בית עריף
@@ -1963,7 +2212,15 @@ streams:
     name_he: בית עריף - כביש 46
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id004
+  thresholds:
+    dry_soil:
+      min_mm_30m: 11.5
+      min_mm_60m: 18.0
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 13.0
+    soil_moisture_wet_threshold: 0.28
+    soil_saturation_48h_mm: 18.0
   cooldown_minutes: 180
 - id: nahal_shapirim
   name_he: נחל שפירים
@@ -2013,7 +2270,15 @@ streams:
     name_he: שפירים-מסילת ברזל
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id004
+  thresholds:
+    dry_soil:
+      min_mm_30m: 11.5
+      min_mm_60m: 18.0
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 13.0
+    soil_moisture_wet_threshold: 0.28
+    soil_saturation_48h_mm: 18.0
   cooldown_minutes: 180
 - id: nahal_gamliel
   name_he: נחל גמליאל
@@ -2063,7 +2328,15 @@ streams:
     name_he: גמליאל - כביש  42
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id004
+  thresholds:
+    dry_soil:
+      min_mm_30m: 11.5
+      min_mm_60m: 18.0
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 13.0
+    soil_moisture_wet_threshold: 0.28
+    soil_saturation_48h_mm: 18.0
   cooldown_minutes: 180
 - id: nahal_nes_ziona
   name_he: נחל נס ציונה
@@ -2113,23 +2386,32 @@ streams:
     name_he: נס ציונה
     flow_threshold_m3s: 1.5
     level_jump_cm: 20.0
-  thresholds: *id004
+  thresholds:
+    dry_soil:
+      min_mm_30m: 11.5
+      min_mm_60m: 18.0
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 13.0
+    soil_moisture_wet_threshold: 0.28
+    soil_saturation_48h_mm: 18.0
   cooldown_minutes: 180
 - id: nahal_soreq
   name_he: נחל שורק
   region_he: הרי ירושלים, יהודה ושפלה
   basin_he: 'אגן שורק (GovMap #62)'
   basin_area_km2: 240.0
-  observation_point_name: אזור תחנת מדידה שורק - הר טוב
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת שורק - הר טוב — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: סכר ומאגר בית זית (נחל שורק)
+  access_he: כביש 1 (מחלף מוצא) או צומת כרם -> חנייה מוסדרת ושביל סלול לאורך הגדה המזרחית לתצפית על גלישת הסכר (רכב פרטי; אין להיכנס לדרכי עפר
+    בוציות)
   geology_he: גיר ודולומיט בהר + קירטון חיוואר וחרסיות בשפלה — תגובת נגר חזקה במיוחד באגנים עירוניים ובקרקע רוויה
   watershed_center:
     lat: 31.811
     lon: 34.9744
     radar_zoom: 11
   observation_point_coords:
-    lat: 31.7568
-    lon: 34.9941
+    lat: 31.7819
+    lon: 35.1542
   ims_rss_keywords:
   - ירושלים
   - הרי יהודה
@@ -2162,7 +2444,7 @@ streams:
     name_he: שורק - הר טוב
     flow_threshold_m3s: 1.2
     level_jump_cm: 20.0
-  thresholds: &id005
+  thresholds:
     dry_soil:
       min_mm_30m: 10.5
       min_mm_60m: 16.0
@@ -2219,7 +2501,15 @@ streams:
     name_he: רפאים
     flow_threshold_m3s: 1.2
     level_jump_cm: 20.0
-  thresholds: *id005
+  thresholds:
+    dry_soil:
+      min_mm_30m: 10.5
+      min_mm_60m: 16.0
+    wet_soil:
+      min_mm_30m: 7.0
+      min_mm_60m: 11.0
+    soil_moisture_wet_threshold: 0.26
+    soil_saturation_48h_mm: 16.0
   cooldown_minutes: 180
 - id: nahal_harel
   name_he: נחל הראל
@@ -2268,7 +2558,15 @@ streams:
     name_he: הראל - כפר אוריה
     flow_threshold_m3s: 1.2
     level_jump_cm: 20.0
-  thresholds: *id005
+  thresholds:
+    dry_soil:
+      min_mm_30m: 10.5
+      min_mm_60m: 16.0
+    wet_soil:
+      min_mm_30m: 7.0
+      min_mm_60m: 11.0
+    soil_moisture_wet_threshold: 0.26
+    soil_saturation_48h_mm: 16.0
   cooldown_minutes: 180
 - id: nahal_ekron
   name_he: נחל עקרון
@@ -2317,7 +2615,15 @@ streams:
     name_he: עקרון - בית אלעזרי בסכרי המדי
     flow_threshold_m3s: 1.2
     level_jump_cm: 20.0
-  thresholds: *id005
+  thresholds:
+    dry_soil:
+      min_mm_30m: 10.5
+      min_mm_60m: 16.0
+    wet_soil:
+      min_mm_30m: 7.0
+      min_mm_60m: 11.0
+    soil_moisture_wet_threshold: 0.26
+    soil_saturation_48h_mm: 16.0
   cooldown_minutes: 180
 - id: nahal_guvrin
   name_he: נחל גוברין
@@ -2366,7 +2672,15 @@ streams:
     name_he: גוברין - שפיר
     flow_threshold_m3s: 1.2
     level_jump_cm: 20.0
-  thresholds: *id005
+  thresholds:
+    dry_soil:
+      min_mm_30m: 10.5
+      min_mm_60m: 16.0
+    wet_soil:
+      min_mm_30m: 7.0
+      min_mm_60m: 11.0
+    soil_moisture_wet_threshold: 0.26
+    soil_saturation_48h_mm: 16.0
   cooldown_minutes: 180
 - id: nahal_haela
   name_he: נחל האלה
@@ -2415,23 +2729,31 @@ streams:
     name_he: האלה - תל צפית
     flow_threshold_m3s: 1.2
     level_jump_cm: 20.0
-  thresholds: *id005
+  thresholds:
+    dry_soil:
+      min_mm_30m: 10.5
+      min_mm_60m: 16.0
+    wet_soil:
+      min_mm_30m: 7.0
+      min_mm_60m: 11.0
+    soil_moisture_wet_threshold: 0.26
+    soil_saturation_48h_mm: 16.0
   cooldown_minutes: 180
 - id: nahal_lachish
   name_he: נחל לכיש
   region_he: הרי ירושלים, יהודה ושפלה
   basin_he: 'אגן לכיש (GovMap #68)'
   basin_area_km2: 996.0
-  observation_point_name: אזור תחנת מדידה לכיש-פארק עד הלום
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת לכיש-פארק עד הלום — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: פארק עד הלום (מחלף עד הלום, אשדוד)
+  access_he: כביש 4 -> מחלף עד הלום -> חניון סלול של הפארק וגשר היסטורי מעל ערוץ נחל לכיש (רכב פרטי)
   geology_he: גיר ודולומיט בהר + קירטון חיוואר וחרסיות בשפלה — תגובת נגר חזקה במיוחד באגנים עירוניים ובקרקע רוויה
   watershed_center:
     lat: 31.6626
     lon: 34.8766
     radar_zoom: 11
   observation_point_coords:
-    lat: 31.7859
-    lon: 34.6701
+    lat: 31.7618
+    lon: 34.6753
   ims_rss_keywords:
   - ירושלים
   - הרי יהודה
@@ -2464,23 +2786,32 @@ streams:
     name_he: לכיש-פארק עד הלום
     flow_threshold_m3s: 1.2
     level_jump_cm: 20.0
-  thresholds: *id005
+  thresholds:
+    dry_soil:
+      min_mm_30m: 10.5
+      min_mm_60m: 16.0
+    wet_soil:
+      min_mm_30m: 7.0
+      min_mm_60m: 11.0
+    soil_moisture_wet_threshold: 0.26
+    soil_saturation_48h_mm: 16.0
   cooldown_minutes: 180
 - id: nahal_shikma
   name_he: נחל שקמה
   region_he: הרי ירושלים, יהודה ושפלה
   basin_he: 'אגן שקמה (GovMap #82)'
   basin_area_km2: 376.0
-  observation_point_name: אזור תחנת מדידה שקמה - ברור חייל
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת שקמה - ברור חייל — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: מאגר שקמה (דרך נוף נחל שקמה / זיקים) ושמורת פורה
+  access_he: כביש 4 (דרומית ליד מרדכי) -> דרך נוף נחל שקמה (מצע מהודק לרכב פרטי) עד מאגר שקמה; או כביש 40 לחניון שמורת פורה (אין לרדת לשבילי לס
+    בוציים בגשם)
   geology_he: גיר ודולומיט בהר + קירטון חיוואר וחרסיות בשפלה — תגובת נגר חזקה במיוחד באגנים עירוניים ובקרקע רוויה
   watershed_center:
     lat: 31.5152
     lon: 34.7251
     radar_zoom: 11
   observation_point_coords:
-    lat: 31.5491
-    lon: 34.6271
+    lat: 31.6005
+    lon: 34.516
   ims_rss_keywords:
   - ירושלים
   - הרי יהודה
@@ -2507,7 +2838,15 @@ streams:
     name_he: שקמה - ברור חייל
     flow_threshold_m3s: 1.2
     level_jump_cm: 20.0
-  thresholds: *id005
+  thresholds:
+    dry_soil:
+      min_mm_30m: 10.5
+      min_mm_60m: 16.0
+    wet_soil:
+      min_mm_30m: 7.0
+      min_mm_60m: 11.0
+    soil_moisture_wet_threshold: 0.26
+    soil_saturation_48h_mm: 16.0
   cooldown_minutes: 180
 - id: nahal_adorayim
   name_he: נחל אדוריים
@@ -2556,7 +2895,15 @@ streams:
     name_he: אדוריים - גשר רכבת
     flow_threshold_m3s: 1.2
     level_jump_cm: 20.0
-  thresholds: *id005
+  thresholds:
+    dry_soil:
+      min_mm_30m: 10.5
+      min_mm_60m: 16.0
+    wet_soil:
+      min_mm_30m: 7.0
+      min_mm_60m: 11.0
+    soil_moisture_wet_threshold: 0.26
+    soil_saturation_48h_mm: 16.0
   cooldown_minutes: 180
 - id: nahal_oved
   name_he: נחל עובד
@@ -2605,23 +2952,31 @@ streams:
     name_he: עובד- יד מרדכי
     flow_threshold_m3s: 1.2
     level_jump_cm: 20.0
-  thresholds: *id005
+  thresholds:
+    dry_soil:
+      min_mm_30m: 10.5
+      min_mm_60m: 16.0
+    wet_soil:
+      min_mm_30m: 7.0
+      min_mm_60m: 11.0
+    soil_moisture_wet_threshold: 0.26
+    soil_saturation_48h_mm: 16.0
   cooldown_minutes: 180
 - id: nahal_darga
   name_he: נחל דרגה
   region_he: מדבר יהודה וים המלח
   basin_he: 'אגן דרגה (GovMap #78)'
   basin_area_km2: 75.0
-  observation_point_name: אזור תחנת מדידה דרגה
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת דרגה — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: תצפית מצוקי דרגות מעל קניון נחל דרגה
+  access_he: כביש 90 (ליד ק"מ 259) -> כביש העלייה הסלול למצוקי דרגות -> תצפית מוסדרת מעל הקניון (רכב פרטי; אין לרדת לשבילי העפר בגשם או לקניון)
   geology_he: קירטון סנוני, חיוואר וצור אטימים עם מדרונות תלולים ומצוק ההעתקים — מעט חלחול וגלי שיטפון בזק מהירים מאוד
   watershed_center:
     lat: 31.6449
     lon: 35.2649
     radar_zoom: 11
   observation_point_coords:
-    lat: 31.5998
-    lon: 35.3648
+    lat: 31.5965
+    lon: 35.3947
   ims_rss_keywords:
   - מדבר יהודה
   - ים המלח
@@ -2646,7 +3001,7 @@ streams:
     name_he: דרגה
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: &id006
+  thresholds:
     dry_soil:
       min_mm_30m: 7.0
       min_mm_60m: 10.5
@@ -2661,16 +3016,16 @@ streams:
   region_he: מדבר יהודה וים המלח
   basin_he: 'אגן דרגה (GovMap #78)'
   basin_area_km2: 139.0
-  observation_point_name: אזור תחנת מדידה תקוע
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת תקוע — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: מצפה נוקדים (תצפית נחל תקוע, גובה 549 מ')
+  access_he: כביש 356 -> כניסה ליישוב נוקדים (כביש סלול עד אזור מגרש הכדורסל) + 2 דק' הליכה למדף הסלע מעל קניון נחל תקוע (רכב פרטי)
   geology_he: קירטון סנוני, חיוואר וצור אטימים עם מדרונות תלולים ומצוק ההעתקים — מעט חלחול וגלי שיטפון בזק מהירים מאוד
   watershed_center:
     lat: 31.6449
     lon: 35.2649
     radar_zoom: 11
   observation_point_coords:
-    lat: 31.5864
-    lon: 35.3516
+    lat: 31.6425
+    lon: 35.2406
   ims_rss_keywords:
   - מדבר יהודה
   - ים המלח
@@ -2695,15 +3050,24 @@ streams:
     name_he: תקוע
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id006
+  thresholds:
+    dry_soil:
+      min_mm_30m: 7.0
+      min_mm_60m: 10.5
+    wet_soil:
+      min_mm_30m: 4.2
+      min_mm_60m: 6.5
+    soil_moisture_wet_threshold: 0.15
+    soil_saturation_48h_mm: 10.0
   cooldown_minutes: 180
 - id: nahal_tzeelim
   name_he: נחל צאלים
   region_he: מדבר יהודה וים המלח
   basin_he: 'אגן צאלים (GovMap #92)'
   basin_area_km2: 246.0
-  observation_point_name: אזור תחנת מדידה צאלים
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת צאלים — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: אזור חניון נחל צאלים על כביש 90 (תצפית מפלים 4x4 בלבד)
+  access_he: '⚠️ לרכב פרטי: גישה רק עד כביש 90 / אזור חניון נחל צאלים (כפוף לחסימות). התצפיות למפלים ולבריכת צפירה דורשות רכב שטח 4x4 או הליכה
+    ארוכה — אין להיכנס לשבילי העפר בגשם'
   geology_he: קירטון סנוני, חיוואר וצור אטימים עם מדרונות תלולים ומצוק ההעתקים — מעט חלחול וגלי שיטפון בזק מהירים מאוד
   watershed_center:
     lat: 31.3368
@@ -2736,23 +3100,32 @@ streams:
     name_he: צאלים
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id006
+  thresholds:
+    dry_soil:
+      min_mm_30m: 7.0
+      min_mm_60m: 10.5
+    wet_soil:
+      min_mm_30m: 4.2
+      min_mm_60m: 6.5
+    soil_moisture_wet_threshold: 0.15
+    soil_saturation_48h_mm: 10.0
   cooldown_minutes: 180
 - id: nahal_arugot
   name_he: נחל ערוגות
   region_he: מדבר יהודה וים המלח
   basin_he: 'אגן ערוגות (GovMap #83)'
   basin_area_km2: 235.0
-  observation_point_name: אזור תחנת מדידה ערוגות במעלה כביש90
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת ערוגות במעלה כביש90 — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: גשר נחל ערוגות (כביש 90) וחניון שמורת עין גדי
+  access_he: כביש 90 הסלול עד אזור הכניסה לשמורת עין גדי (רכב פרטי) — השמורה נסגרת מיד בחשש לשיטפון; צפייה מאזור בטוח וגבוה בלבד בהתאם לחסימות
+    כביש 90
   geology_he: קירטון סנוני, חיוואר וצור אטימים עם מדרונות תלולים ומצוק ההעתקים — מעט חלחול וגלי שיטפון בזק מהירים מאוד
   watershed_center:
     lat: 31.5375
     lon: 35.2329
     radar_zoom: 11
   observation_point_coords:
-    lat: 31.4578
-    lon: 35.3892
+    lat: 31.4529
+    lon: 35.3822
   ims_rss_keywords:
   - מדבר יהודה
   - ים המלח
@@ -2777,15 +3150,23 @@ streams:
     name_he: ערוגות במעלה כביש90
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id006
+  thresholds:
+    dry_soil:
+      min_mm_30m: 7.0
+      min_mm_60m: 10.5
+    wet_soil:
+      min_mm_30m: 4.2
+      min_mm_60m: 6.5
+    soil_moisture_wet_threshold: 0.15
+    soil_saturation_48h_mm: 10.0
   cooldown_minutes: 180
 - id: nahal_rahaf
   name_he: נחל רחף
   region_he: מדבר יהודה וים המלח
   basin_he: 'אגן רחף (GovMap #75)'
   basin_area_km2: 75.0
-  observation_point_name: אזור תחנת מדידה רחף
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת רחף — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: מוצא נחל רחף בכביש 90 (קניון 4x4 בלבד)
+  access_he: ⚠️ אין נקודת תצפית מוסדרת לרכב פרטי על הקניון (דרכי 4x4 בלבד). קטע כביש 90 באזור מועד להצפות וחסימות משטרה — אין לעצור בשוליים מסוכנים
   geology_he: קירטון סנוני, חיוואר וצור אטימים עם מדרונות תלולים ומצוק ההעתקים — מעט חלחול וגלי שיטפון בזק מהירים מאוד
   watershed_center:
     lat: 31.4582
@@ -2818,23 +3199,31 @@ streams:
     name_he: רחף
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id006
+  thresholds:
+    dry_soil:
+      min_mm_30m: 7.0
+      min_mm_60m: 10.5
+    wet_soil:
+      min_mm_30m: 4.2
+      min_mm_60m: 6.5
+    soil_moisture_wet_threshold: 0.15
+    soil_saturation_48h_mm: 10.0
   cooldown_minutes: 180
 - id: nahal_hemar
   name_he: נחל חימר
   region_he: מדבר יהודה וים המלח
   basin_he: 'אגן חמר (GovMap #96)'
   basin_area_km2: 359.0
-  observation_point_name: אזור תחנת מדידה חימר - במורד המצוק
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת חימר - במורד המצוק — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: גשר ומפרצי כביש 258 מעל ערוץ נחל חימר
+  access_he: כביש 258 הסלול (צומת צפית–חתרורים) — עצירה במפרץ בטיחות בלבד (שוליים צרים; תצפית מפל חימר עצמה היא לרכב 4x4/רגלי בלבד)
   geology_he: קירטון סנוני, חיוואר וצור אטימים עם מדרונות תלולים ומצוק ההעתקים — מעט חלחול וגלי שיטפון בזק מהירים מאוד
   watershed_center:
     lat: 31.1252
     lon: 35.2142
     radar_zoom: 11
   observation_point_coords:
-    lat: 31.1342
-    lon: 35.3486
+    lat: 31.1492
+    lon: 35.2915
   ims_rss_keywords:
   - מדבר יהודה
   - ים המלח
@@ -2859,15 +3248,23 @@ streams:
     name_he: חימר - במורד המצוק
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id006
+  thresholds:
+    dry_soil:
+      min_mm_30m: 7.0
+      min_mm_60m: 10.5
+    wet_soil:
+      min_mm_30m: 4.2
+      min_mm_60m: 6.5
+    soil_moisture_wet_threshold: 0.15
+    soil_saturation_48h_mm: 10.0
   cooldown_minutes: 180
 - id: nahal_ashalim
   name_he: נחל אשלים
   region_he: מדבר יהודה וים המלח
   basin_he: 'אגן אשלים (GovMap #98)'
   basin_area_km2: 73.7
-  observation_point_name: אזור תחנת מדידה אשלים במעלה
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת אשלים במעלה — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: צפייה מוגבלת מאזור כביש 31 / כביש 90 (מפלים 4x4 בלבד)
+  access_he: ⚠️ דרכי הגישה למפלי נחל אשלים מיועדות לרכב שטח 4x4 בלבד. לרכב פרטי נגישים רק הכבישים הראשיים — אין לרדת לשבילי עפר
   geology_he: קירטון סנוני, חיוואר וצור אטימים עם מדרונות תלולים ומצוק ההעתקים — מעט חלחול וגלי שיטפון בזק מהירים מאוד
   watershed_center:
     lat: 31.0698
@@ -2900,23 +3297,32 @@ streams:
     name_he: אשלים במעלה
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id006
+  thresholds:
+    dry_soil:
+      min_mm_30m: 7.0
+      min_mm_60m: 10.5
+    wet_soil:
+      min_mm_30m: 4.2
+      min_mm_60m: 6.5
+    soil_moisture_wet_threshold: 0.15
+    soil_saturation_48h_mm: 10.0
   cooldown_minutes: 180
 - id: nahal_besor
   name_he: נחל בשור
   region_he: נגב והר הנגב
   basin_he: 'אגן בשור (GovMap #86)'
   basin_area_km2: 2586.0
-  observation_point_name: אזור תחנת מדידה בשור - רעים
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת בשור - רעים — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: הגשר התלוי מעל נחל הבשור (דרך הבשור) ופארק אשכול
+  access_he: כביש 222 (צומת צאלים) -> דרך הבשור (כורכר מהודק לרכב פרטי ביבש) עד חניון הגשר התלוי; בזמן סערה/בוץ עדיף כביש 241 לפארק אשכול (סלול
+    מלא)
   geology_he: קירטון, גיר וצור (הר הנגב) + קרקעות לס היוצרות קרום אטום במגע עם גשם -> נגר עילי מהיר ושיטפונות בזק עוצמתיים
   watershed_center:
     lat: 31.2425
     lon: 34.839
     radar_zoom: 11
   observation_point_coords:
-    lat: 31.3851
-    lon: 34.4495
+    lat: 31.2209
+    lon: 34.5226
   ims_rss_keywords:
   - נגב
   - הר הנגב
@@ -2947,7 +3353,7 @@ streams:
     name_he: בשור - רעים
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: &id007
+  thresholds:
     dry_soil:
       min_mm_30m: 4.2
       min_mm_60m: 6.5
@@ -3002,23 +3408,31 @@ streams:
     name_he: גרר - רעים
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id007
+  thresholds:
+    dry_soil:
+      min_mm_30m: 4.2
+      min_mm_60m: 6.5
+    wet_soil:
+      min_mm_30m: 3.0
+      min_mm_60m: 4.8
+    soil_moisture_wet_threshold: 0.12
+    soil_saturation_48h_mm: 7.0
   cooldown_minutes: 180
 - id: nahal_beer_sheva
   name_he: נחל באר שבע
   region_he: נגב והר הנגב
   basin_he: 'אגן בשור (GovMap #86)'
   basin_area_km2: 1233.0
-  observation_point_name: אזור תחנת מדידה באר שבע - חצרים
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת באר שבע - חצרים — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: גשר הצינורות — פארק נחל באר שבע
+  access_he: גישה עירונית סלולה וחנייה מוסדרת בפארק נחל באר שבע (בין העיר העתיקה לגן הפעמון, רכב פרטי)
   geology_he: קירטון, גיר וצור (הר הנגב) + קרקעות לס היוצרות קרום אטום במגע עם גשם -> נגר עילי מהיר ושיטפונות בזק עוצמתיים
   watershed_center:
     lat: 31.2425
     lon: 34.839
     radar_zoom: 11
   observation_point_coords:
-    lat: 31.227
-    lon: 34.7495
+    lat: 31.2435
+    lon: 34.7892
   ims_rss_keywords:
   - נגב
   - הר הנגב
@@ -3049,7 +3463,15 @@ streams:
     name_he: באר שבע - חצרים
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id007
+  thresholds:
+    dry_soil:
+      min_mm_30m: 4.2
+      min_mm_60m: 6.5
+    wet_soil:
+      min_mm_30m: 3.0
+      min_mm_60m: 4.8
+    soil_moisture_wet_threshold: 0.12
+    soil_saturation_48h_mm: 7.0
   cooldown_minutes: 180
 - id: nahal_beka
   name_he: נחל בקע
@@ -3096,7 +3518,15 @@ streams:
     name_he: בקע - באר שבע (נרפיק)
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id007
+  thresholds:
+    dry_soil:
+      min_mm_30m: 4.2
+      min_mm_60m: 6.5
+    wet_soil:
+      min_mm_30m: 3.0
+      min_mm_60m: 4.8
+    soil_moisture_wet_threshold: 0.12
+    soil_saturation_48h_mm: 7.0
   cooldown_minutes: 180
 - id: nahal_hevron
   name_he: נחל חברון
@@ -3143,7 +3573,15 @@ streams:
     name_he: חברון - ע"י מיתר
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id007
+  thresholds:
+    dry_soil:
+      min_mm_30m: 4.2
+      min_mm_60m: 6.5
+    wet_soil:
+      min_mm_30m: 3.0
+      min_mm_60m: 4.8
+    soil_moisture_wet_threshold: 0.12
+    soil_saturation_48h_mm: 7.0
   cooldown_minutes: 180
 - id: nahal_haroa
   name_he: נחל הרועה
@@ -3190,7 +3628,15 @@ streams:
     name_he: הרועה - הר הנגב 6
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id007
+  thresholds:
+    dry_soil:
+      min_mm_30m: 4.2
+      min_mm_60m: 6.5
+    wet_soil:
+      min_mm_30m: 3.0
+      min_mm_60m: 4.8
+    soil_moisture_wet_threshold: 0.12
+    soil_saturation_48h_mm: 7.0
   cooldown_minutes: 180
 - id: nahal_lavan
   name_he: נחל לבן
@@ -3231,23 +3677,31 @@ streams:
     name_he: לבן - כביש נצנה החדש
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id007
+  thresholds:
+    dry_soil:
+      min_mm_30m: 4.2
+      min_mm_60m: 6.5
+    wet_soil:
+      min_mm_30m: 3.0
+      min_mm_60m: 4.8
+    soil_moisture_wet_threshold: 0.12
+    soil_saturation_48h_mm: 7.0
   cooldown_minutes: 180
 - id: nahal_mamshit
   name_he: נחל ממשית
   region_he: נגב והר הנגב
   basin_he: 'אגן צין (GovMap #99)'
   basin_area_km2: 61.0
-  observation_point_name: אזור תחנת מדידה ממשית
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת ממשית — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: גן לאומי ממשית וגשרי כביש 25
+  access_he: כביש 25 הסלול (בין דימונה לצומת הערבה) -> חניון גן לאומי ממשית או גשרי הכביש (רכב פרטי; אין לרדת לסכרים או לאפיק)
   geology_he: קירטון, גיר וצור (הר הנגב) + קרקעות לס היוצרות קרום אטום במגע עם גשם -> נגר עילי מהיר ושיטפונות בזק עוצמתיים
   watershed_center:
     lat: 30.8635
     lon: 34.9966
     radar_zoom: 11
   observation_point_coords:
-    lat: 30.959
-    lon: 35.0446
+    lat: 31.0255
+    lon: 35.0605
   ims_rss_keywords:
   - נגב
   - הר הנגב
@@ -3278,7 +3732,15 @@ streams:
     name_he: ממשית
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id007
+  thresholds:
+    dry_soil:
+      min_mm_30m: 4.2
+      min_mm_60m: 6.5
+    wet_soil:
+      min_mm_30m: 3.0
+      min_mm_60m: 4.8
+    soil_moisture_wet_threshold: 0.12
+    soil_saturation_48h_mm: 7.0
   cooldown_minutes: 180
 - id: nahal_yamin
   name_he: נחל ימין
@@ -3325,15 +3787,24 @@ streams:
     name_he: ימין
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id007
+  thresholds:
+    dry_soil:
+      min_mm_30m: 4.2
+      min_mm_60m: 6.5
+    wet_soil:
+      min_mm_30m: 3.0
+      min_mm_60m: 4.8
+    soil_moisture_wet_threshold: 0.12
+    soil_saturation_48h_mm: 7.0
   cooldown_minutes: 180
 - id: nahal_tzafit
   name_he: נחל צפית
   region_he: נגב והר הנגב
   basin_he: 'אגן צין (GovMap #99)'
   basin_area_km2: 9.0
-  observation_point_name: אזור תחנת מדידה צפית -קמ"ג
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת צפית -קמ"ג — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: אזור צומת הערבה / כביש 25 וכביש 90 (קניון סגור בשיטפון)
+  access_he: '⚠️ אזהרת בטיחות חמורה: הכניסה לקניון ולשבילי העפר של נחל צפית אסורה ומסכנת חיים בשיטפון. צפייה אך ורק ממפרצים מוסדרים על כביש 25/90
+    (רכב פרטי)'
   geology_he: קירטון, גיר וצור (הר הנגב) + קרקעות לס היוצרות קרום אטום במגע עם גשם -> נגר עילי מהיר ושיטפונות בזק עוצמתיים
   watershed_center:
     lat: 30.8635
@@ -3372,23 +3843,31 @@ streams:
     name_he: צפית -קמ"ג
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id007
+  thresholds:
+    dry_soil:
+      min_mm_30m: 4.2
+      min_mm_60m: 6.5
+    wet_soil:
+      min_mm_30m: 3.0
+      min_mm_60m: 4.8
+    soil_moisture_wet_threshold: 0.12
+    soil_saturation_48h_mm: 7.0
   cooldown_minutes: 180
 - id: nahal_ramon
   name_he: נחל רמון
   region_he: נגב והר הנגב
   basin_he: 'אגן נקרות (GovMap #110)'
   basin_area_km2: 111.0
-  observation_point_name: אזור תחנת מדידה רמון
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת רמון — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: גשר נחל רמון על כביש 40 (מכתש רמון)
+  access_he: כביש 40 הסלול בתוך מכתש רמון (~8 ק"מ דרומית למצפה רמון) — חנייה במפרצי הבטיחות ליד הגשר (רכב פרטי; אין לרדת לדרכי העפר)
   geology_he: קירטון, גיר וצור (הר הנגב) + קרקעות לס היוצרות קרום אטום במגע עם גשם -> נגר עילי מהיר ושיטפונות בזק עוצמתיים
   watershed_center:
     lat: 30.5643
     lon: 34.9549
     radar_zoom: 11
   observation_point_coords:
-    lat: 30.6133
-    lon: 34.8581
+    lat: 30.6127
+    lon: 34.858
   ims_rss_keywords:
   - נגב
   - הר הנגב
@@ -3413,23 +3892,31 @@ streams:
     name_he: רמון
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id007
+  thresholds:
+    dry_soil:
+      min_mm_30m: 4.2
+      min_mm_60m: 6.5
+    wet_soil:
+      min_mm_30m: 3.0
+      min_mm_60m: 4.8
+    soil_moisture_wet_threshold: 0.12
+    soil_saturation_48h_mm: 7.0
   cooldown_minutes: 180
 - id: nahal_nekarot
   name_he: נחל נקרות
   region_he: נגב והר הנגב
   basin_he: 'אגן נקרות (GovMap #110)'
   basin_area_km2: 955.0
-  observation_point_name: אזור תחנת מדידה נקרות - כביש הערבה
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת נקרות - כביש הערבה — אין לרדת לערוץ או לחצות מים זורמים
+  observation_point_name: גשר נחל נקרות על כביש 40 (דרום מכתש רמון)
+  access_he: כביש 40 הסלול דרומית למכתש רמון (לכיוון צומת ציחור) — צפייה בטוחה ממפרץ הבטיחות ליד הגשר (רכב פרטי)
   geology_he: קירטון, גיר וצור (הר הנגב) + קרקעות לס היוצרות קרום אטום במגע עם גשם -> נגר עילי מהיר ושיטפונות בזק עוצמתיים
   watershed_center:
     lat: 30.5643
     lon: 34.9549
     radar_zoom: 11
   observation_point_coords:
-    lat: 30.6528
-    lon: 35.2116
+    lat: 30.505
+    lon: 34.835
   ims_rss_keywords:
   - נגב
   - הר הנגב
@@ -3454,7 +3941,15 @@ streams:
     name_he: נקרות - כביש הערבה
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id007
+  thresholds:
+    dry_soil:
+      min_mm_30m: 4.2
+      min_mm_60m: 6.5
+    wet_soil:
+      min_mm_30m: 3.0
+      min_mm_60m: 4.8
+    soil_moisture_wet_threshold: 0.12
+    soil_saturation_48h_mm: 7.0
   cooldown_minutes: 180
 - id: nahal_amatzyahu
   name_he: נחל אמציהו
@@ -3463,8 +3958,7 @@ streams:
   basin_area_km2: 134.0
   observation_point_name: אזור תחנת מדידה אמציהו- במעלה עין תמר
   access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת אמציהו- במעלה עין תמר — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים
-    כבר בעוצמות גשם מתונות
+  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים כבר בעוצמות גשם מתונות
   watershed_center:
     lat: 30.882
     lon: 35.2361
@@ -3499,7 +3993,7 @@ streams:
     name_he: אמציהו- במעלה עין תמר
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: &id008
+  thresholds:
     dry_soil:
       min_mm_30m: 3.8
       min_mm_60m: 5.8
@@ -3514,17 +4008,16 @@ streams:
   region_he: ערבה ואילת
   basin_he: 'אגן עשוש (GovMap #113)'
   basin_area_km2: 128.0
-  observation_point_name: אזור תחנת מדידה עשוש - צוקים
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת עשוש - צוקים — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים
-    כבר בעוצמות גשם מתונות
+  observation_point_name: גשר נחל עשוש על כביש 90 (ליד היישוב צוקים)
+  access_he: כביש 90 הסלול, אזור הפנייה ליישוב צוקים — עצירה במפרץ בטוח לפני הגשר בלבד (רכב פרטי; אין לחצות זרימה על הכביש)
+  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים כבר בעוצמות גשם מתונות
   watershed_center:
     lat: 30.4667
     lon: 35.0702
     radar_zoom: 11
   observation_point_coords:
-    lat: 30.506
-    lon: 35.1465
+    lat: 30.4912
+    lon: 35.2345
   ims_rss_keywords:
   - ערבה
   - אילת
@@ -3552,24 +4045,32 @@ streams:
     name_he: עשוש - צוקים
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id008
+  thresholds:
+    dry_soil:
+      min_mm_30m: 3.8
+      min_mm_60m: 5.8
+    wet_soil:
+      min_mm_30m: 2.8
+      min_mm_60m: 4.2
+    soil_moisture_wet_threshold: 0.09
+    soil_saturation_48h_mm: 5.0
   cooldown_minutes: 180
 - id: nahal_paran
   name_he: נחל פארן
   region_he: ערבה ואילת
   basin_he: 'אגן פארן (GovMap #115)'
   basin_area_km2: 3626.0
-  observation_point_name: אזור תחנת מדידה פארן - כביש הערבה
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת פארן - כביש הערבה — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים
-    כבר בעוצמות גשם מתונות
+  observation_point_name: גשר נחל פארן על כביש 90 (צפונית למושב פארן)
+  access_he: כביש 90 הסלול עד מפרצי הבטיחות לפני הגשר (רכב פרטי; גם כביש 40 חוצה במעלה). אסור בהחלט לחצות אספלט מוצף — הציר נסגר אוטומטית בשיא
+    זרימה
+  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים כבר בעוצמות גשם מתונות
   watershed_center:
     lat: 30.0303
     lon: 34.732
     radar_zoom: 11
   observation_point_coords:
-    lat: 30.3927
-    lon: 35.1543
+    lat: 30.345
+    lon: 35.185
   ims_rss_keywords:
   - ערבה
   - אילת
@@ -3597,7 +4098,15 @@ streams:
     name_he: פארן - כביש הערבה
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id008
+  thresholds:
+    dry_soil:
+      min_mm_30m: 3.8
+      min_mm_60m: 5.8
+    wet_soil:
+      min_mm_30m: 2.8
+      min_mm_60m: 4.2
+    soil_moisture_wet_threshold: 0.09
+    soil_saturation_48h_mm: 5.0
   cooldown_minutes: 180
 - id: nahal_arod
   name_he: נחל ערוד
@@ -3606,8 +4115,7 @@ streams:
   basin_area_km2: 161.0
   observation_point_name: אזור תחנת מדידה ערוד
   access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת ערוד — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים
-    כבר בעוצמות גשם מתונות
+  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים כבר בעוצמות גשם מתונות
   watershed_center:
     lat: 30.0303
     lon: 34.732
@@ -3642,7 +4150,15 @@ streams:
     name_he: ערוד
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id008
+  thresholds:
+    dry_soil:
+      min_mm_30m: 3.8
+      min_mm_60m: 5.8
+    wet_soil:
+      min_mm_30m: 2.8
+      min_mm_60m: 4.2
+    soil_moisture_wet_threshold: 0.09
+    soil_saturation_48h_mm: 5.0
   cooldown_minutes: 180
 - id: nahal_tzihor
   name_he: נחל ציחור
@@ -3651,8 +4167,7 @@ streams:
   basin_area_km2: 166.0
   observation_point_name: אזור תחנת מדידה ציחור
   access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת ציחור — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים
-    כבר בעוצמות גשם מתונות
+  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים כבר בעוצמות גשם מתונות
   watershed_center:
     lat: 30.0303
     lon: 34.732
@@ -3687,7 +4202,15 @@ streams:
     name_he: ציחור
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id008
+  thresholds:
+    dry_soil:
+      min_mm_30m: 3.8
+      min_mm_60m: 5.8
+    wet_soil:
+      min_mm_30m: 2.8
+      min_mm_60m: 4.2
+    soil_moisture_wet_threshold: 0.09
+    soil_saturation_48h_mm: 5.0
   cooldown_minutes: 180
 - id: nahal_pahmi
   name_he: נחל פחמי
@@ -3696,8 +4219,7 @@ streams:
   basin_area_km2: 51.0
   observation_point_name: אזור תחנת מדידה פחמי
   access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת פחמי — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים
-    כבר בעוצמות גשם מתונות
+  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים כבר בעוצמות גשם מתונות
   watershed_center:
     lat: 30.0303
     lon: 34.732
@@ -3732,7 +4254,15 @@ streams:
     name_he: פחמי
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id008
+  thresholds:
+    dry_soil:
+      min_mm_30m: 3.8
+      min_mm_60m: 5.8
+    wet_soil:
+      min_mm_30m: 2.8
+      min_mm_60m: 4.2
+    soil_moisture_wet_threshold: 0.09
+    soil_saturation_48h_mm: 5.0
   cooldown_minutes: 180
 - id: nahal_hiyon
   name_he: נחל חיון
@@ -3741,8 +4271,7 @@ streams:
   basin_area_km2: 754.0
   observation_point_name: אזור תחנת מדידה חיון - כביש 40
   access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת חיון - כביש 40 — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים
-    כבר בעוצמות גשם מתונות
+  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים כבר בעוצמות גשם מתונות
   watershed_center:
     lat: 30.0292
     lon: 34.9621
@@ -3777,7 +4306,15 @@ streams:
     name_he: חיון - כביש 40
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id008
+  thresholds:
+    dry_soil:
+      min_mm_30m: 3.8
+      min_mm_60m: 5.8
+    wet_soil:
+      min_mm_30m: 2.8
+      min_mm_60m: 4.2
+    soil_moisture_wet_threshold: 0.09
+    soil_saturation_48h_mm: 5.0
   cooldown_minutes: 180
 - id: nahal_katzav
   name_he: נחל קצב
@@ -3786,8 +4323,7 @@ streams:
   basin_area_km2: 65.0
   observation_point_name: אזור תחנת מדידה קצב- כביש 40
   access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת קצב- כביש 40 — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים
-    כבר בעוצמות גשם מתונות
+  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים כבר בעוצמות גשם מתונות
   watershed_center:
     lat: 30.0292
     lon: 34.9621
@@ -3822,7 +4358,15 @@ streams:
     name_he: קצב- כביש 40
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id008
+  thresholds:
+    dry_soil:
+      min_mm_30m: 3.8
+      min_mm_60m: 5.8
+    wet_soil:
+      min_mm_30m: 2.8
+      min_mm_60m: 4.2
+    soil_moisture_wet_threshold: 0.09
+    soil_saturation_48h_mm: 5.0
   cooldown_minutes: 180
 - id: nahal_haarava
   name_he: נחל הערבה
@@ -3831,8 +4375,7 @@ streams:
   basin_area_km2: 6259.0
   observation_point_name: אזור תחנת מדידה הערבה-עין יהב
   access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת הערבה-עין יהב — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים
-    כבר בעוצמות גשם מתונות
+  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים כבר בעוצמות גשם מתונות
   watershed_center:
     lat: 30.6985
     lon: 35.2724
@@ -3867,7 +4410,15 @@ streams:
     name_he: הערבה-עין יהב
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id008
+  thresholds:
+    dry_soil:
+      min_mm_30m: 3.8
+      min_mm_60m: 5.8
+    wet_soil:
+      min_mm_30m: 2.8
+      min_mm_60m: 4.2
+    soil_moisture_wet_threshold: 0.09
+    soil_saturation_48h_mm: 5.0
   cooldown_minutes: 180
 - id: nahal_al_bureida
   name_he: נחל אל בוריידה
@@ -3876,8 +4427,7 @@ streams:
   basin_area_km2: 610.0
   observation_point_name: אזור תחנת מדידה אל בוריידה
   access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת אל בוריידה — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים
-    כבר בעוצמות גשם מתונות
+  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים כבר בעוצמות גשם מתונות
   watershed_center:
     lat: 30.6985
     lon: 35.2724
@@ -3912,7 +4462,15 @@ streams:
     name_he: אל בוריידה
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id008
+  thresholds:
+    dry_soil:
+      min_mm_30m: 3.8
+      min_mm_60m: 5.8
+    wet_soil:
+      min_mm_30m: 2.8
+      min_mm_60m: 4.2
+    soil_moisture_wet_threshold: 0.09
+    soil_saturation_48h_mm: 5.0
   cooldown_minutes: 180
 - id: nahal_fidan
   name_he: נחל פידאן
@@ -3921,8 +4479,7 @@ streams:
   basin_area_km2: 51.4
   observation_point_name: אזור תחנת מדידה פידאן
   access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת פידאן — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים
-    כבר בעוצמות גשם מתונות
+  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים כבר בעוצמות גשם מתונות
   watershed_center:
     lat: 30.6985
     lon: 35.2724
@@ -3957,7 +4514,15 @@ streams:
     name_he: פידאן
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id008
+  thresholds:
+    dry_soil:
+      min_mm_30m: 3.8
+      min_mm_60m: 5.8
+    wet_soil:
+      min_mm_30m: 2.8
+      min_mm_60m: 4.2
+    soil_moisture_wet_threshold: 0.09
+    soil_saturation_48h_mm: 5.0
   cooldown_minutes: 180
 - id: nahal_masor
   name_he: נחל מסור
@@ -3966,8 +4531,7 @@ streams:
   basin_area_km2: 32.0
   observation_point_name: אזור תחנת מדידה מסור
   access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת מסור — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים
-    כבר בעוצמות גשם מתונות
+  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים כבר בעוצמות גשם מתונות
   watershed_center:
     lat: 30.7816
     lon: 35.1701
@@ -4002,7 +4566,15 @@ streams:
     name_he: מסור
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id008
+  thresholds:
+    dry_soil:
+      min_mm_30m: 3.8
+      min_mm_60m: 5.8
+    wet_soil:
+      min_mm_30m: 2.8
+      min_mm_60m: 4.2
+    soil_moisture_wet_threshold: 0.09
+    soil_saturation_48h_mm: 5.0
   cooldown_minutes: 180
 - id: nahal_ova
   name_he: נחל עובא
@@ -4011,8 +4583,7 @@ streams:
   basin_area_km2: 116.0
   observation_point_name: אזור תחנת מדידה עובא
   access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת עובא — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים
-    כבר בעוצמות גשם מתונות
+  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים כבר בעוצמות גשם מתונות
   watershed_center:
     lat: 30.6985
     lon: 35.2724
@@ -4047,7 +4618,15 @@ streams:
     name_he: עובא
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id008
+  thresholds:
+    dry_soil:
+      min_mm_30m: 3.8
+      min_mm_60m: 5.8
+    wet_soil:
+      min_mm_30m: 2.8
+      min_mm_60m: 4.2
+    soil_moisture_wet_threshold: 0.09
+    soil_saturation_48h_mm: 5.0
   cooldown_minutes: 180
 - id: nahal_yaalon
   name_he: נחל יעלון
@@ -4056,8 +4635,7 @@ streams:
   basin_area_km2: 22.0
   observation_point_name: אזור תחנת מדידה יעלון - קיבוץ יהל
   access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת יעלון - קיבוץ יהל — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים
-    כבר בעוצמות גשם מתונות
+  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים כבר בעוצמות גשם מתונות
   watershed_center:
     lat: 30.1129
     lon: 35.109
@@ -4092,24 +4670,31 @@ streams:
     name_he: יעלון - קיבוץ יהל
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id008
+  thresholds:
+    dry_soil:
+      min_mm_30m: 3.8
+      min_mm_60m: 5.8
+    wet_soil:
+      min_mm_30m: 2.8
+      min_mm_60m: 4.2
+    soil_moisture_wet_threshold: 0.09
+    soil_saturation_48h_mm: 5.0
   cooldown_minutes: 180
 - id: nahal_timna
   name_he: נחל תמנע
   region_he: ערבה ואילת
   basin_he: 'אגן תמנע (GovMap #131)'
   basin_area_km2: 21.0
-  observation_point_name: אזור תחנת מדידה תמנע - פרק תמנע
-  access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת תמנע - פרק תמנע — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים
-    כבר בעוצמות גשם מתונות
+  observation_point_name: מבואת פארק תמנע (כביש 90)
+  access_he: כביש 90 -> כביש גישה סלול עד שער וחניון פארק תמנע (רכב פרטי; בעת שיטפון הפארק נסגר פנימה)
+  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים כבר בעוצמות גשם מתונות
   watershed_center:
     lat: 29.7858
     lon: 34.9576
     radar_zoom: 11
   observation_point_coords:
-    lat: 29.7894
-    lon: 34.9755
+    lat: 29.7876
+    lon: 34.9897
   ims_rss_keywords:
   - ערבה
   - אילת
@@ -4137,7 +4722,15 @@ streams:
     name_he: תמנע - פרק תמנע
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id008
+  thresholds:
+    dry_soil:
+      min_mm_30m: 3.8
+      min_mm_60m: 5.8
+    wet_soil:
+      min_mm_30m: 2.8
+      min_mm_60m: 4.2
+    soil_moisture_wet_threshold: 0.09
+    soil_saturation_48h_mm: 5.0
   cooldown_minutes: 180
 - id: nahal_raham
   name_he: נחל רחם
@@ -4146,8 +4739,7 @@ streams:
   basin_area_km2: 48.0
   observation_point_name: אזור תחנת מדידה רחם
   access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת רחם — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים
-    כבר בעוצמות גשם מתונות
+  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים כבר בעוצמות גשם מתונות
   watershed_center:
     lat: 29.7057
     lon: 34.9114
@@ -4182,7 +4774,15 @@ streams:
     name_he: רחם
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id008
+  thresholds:
+    dry_soil:
+      min_mm_30m: 3.8
+      min_mm_60m: 5.8
+    wet_soil:
+      min_mm_30m: 2.8
+      min_mm_60m: 4.2
+    soil_moisture_wet_threshold: 0.09
+    soil_saturation_48h_mm: 5.0
   cooldown_minutes: 180
 - id: nahal_amram
   name_he: נחל עמרם
@@ -4191,8 +4791,7 @@ streams:
   basin_area_km2: 4.0
   observation_point_name: אזור תחנת מדידה עמרם
   access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת עמרם — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים
-    כבר בעוצמות גשם מתונות
+  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים כבר בעוצמות גשם מתונות
   watershed_center:
     lat: 29.6518
     lon: 34.9519
@@ -4227,7 +4826,15 @@ streams:
     name_he: עמרם
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id008
+  thresholds:
+    dry_soil:
+      min_mm_30m: 3.8
+      min_mm_60m: 5.8
+    wet_soil:
+      min_mm_30m: 2.8
+      min_mm_60m: 4.2
+    soil_moisture_wet_threshold: 0.09
+    soil_saturation_48h_mm: 5.0
   cooldown_minutes: 180
 - id: nahal_netafim
   name_he: נחל נטפים
@@ -4236,8 +4843,7 @@ streams:
   basin_area_km2: 39.0
   observation_point_name: אזור תחנת מדידה נטפים
   access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת נטפים — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים
-    כבר בעוצמות גשם מתונות
+  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים כבר בעוצמות גשם מתונות
   watershed_center:
     lat: 29.6146
     lon: 34.8826
@@ -4272,7 +4878,15 @@ streams:
     name_he: נטפים
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id008
+  thresholds:
+    dry_soil:
+      min_mm_30m: 3.8
+      min_mm_60m: 5.8
+    wet_soil:
+      min_mm_30m: 2.8
+      min_mm_60m: 4.2
+    soil_moisture_wet_threshold: 0.09
+    soil_saturation_48h_mm: 5.0
   cooldown_minutes: 180
 - id: nahal_shlomo_eilat
   name_he: נחל שלמה (אילת)
@@ -4281,8 +4895,7 @@ streams:
   basin_area_km2: 15.0
   observation_point_name: אזור תחנת מדידה שלמה-אילת
   access_he: צפייה בטוחה מנקודה גבוהה/גשר באזור תחנת שלמה-אילת — אין לרדת לערוץ או לחצות מים זורמים
-  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים
-    כבר בעוצמות גשם מתונות
+  geology_he: אבן חול נובית, סלעי יסוד (גרניט), קירטון ומניפות סחף מדבריות אטומות — אקלים צחיח קיצוני המגיב בגלי שיטפון חדים כבר בעוצמות גשם מתונות
   watershed_center:
     lat: 29.55
     lon: 34.9136
@@ -4317,5 +4930,222 @@ streams:
     name_he: שלמה-אילת
     flow_threshold_m3s: 0.5
     level_jump_cm: 15.0
-  thresholds: *id008
+  thresholds:
+    dry_soil:
+      min_mm_30m: 3.8
+      min_mm_60m: 5.8
+    wet_soil:
+      min_mm_30m: 2.8
+      min_mm_60m: 4.2
+    soil_moisture_wet_threshold: 0.09
+    soil_saturation_48h_mm: 5.0
+  cooldown_minutes: 180
+- id: nahal_qumran
+  name_he: נחל קומראן
+  region_he: מדבר יהודה וים המלח
+  basin_he: אגן נחל קומראן (מדבר יהודה צפון)
+  basin_area_km2: 45.0
+  observation_point_name: חניון גן לאומי קומראן וגשר כביש 90 (מול מפל קומראן)
+  access_he: כביש 90 הסלול בצפון ים המלח -> חניון מוסדר בגן לאומי קומראן (רכב פרטי) — צפייה בטוחה במפל הנופל מהמצוק (כפוף לחסימות משטרה בכביש
+    90)
+  geology_he: מצוק ההעתקים הדולומיטי ורמת קירטון סנוני אטומה -> תגובה מהירה וזינוק מפל אדיר מעל כביש 90
+  watershed_center:
+    lat: 31.748
+    lon: 35.405
+    radar_zoom: 11
+  observation_point_coords:
+    lat: 31.7419
+    lon: 35.4599
+  ims_rss_keywords:
+  - מדבר יהודה
+  - ים המלח
+  - ירושלים
+  - Judean Desert
+  - Dead Sea
+  stations:
+  - station_id: 506
+    name_he: נבי מוסא
+    weight: 1.0
+    eta_minutes_min: 20
+    eta_minutes_max: 50
+    rain_channel_id: 1
+  - station_id: 218
+    name_he: מעלה אדומים (אגן עליון)
+    weight: 0.95
+    eta_minutes_min: 45
+    eta_minutes_max: 95
+    rain_channel_id: 1
+  hydrometric_station:
+    station_id: null
+    name_he: אין תחנה הידרומטרית פעילה בנחל קומראן
+    flow_threshold_m3s: 0.5
+    level_jump_cm: 15.0
+  thresholds:
+    dry_soil:
+      min_mm_30m: 7.0
+      min_mm_60m: 10.5
+    wet_soil:
+      min_mm_30m: 4.2
+      min_mm_60m: 6.5
+    soil_moisture_wet_threshold: 0.15
+    soil_saturation_48h_mm: 10.0
+  cooldown_minutes: 180
+- id: nahal_kidron
+  name_he: נחל קדרון
+  region_he: מדבר יהודה וים המלח
+  basin_he: אגן נחל קדרון (ירושלים–ים המלח)
+  basin_area_km2: 122.0
+  observation_point_name: תצפית מצוק ההעתקים ליד היישוב אבנת (כביש 90)
+  access_he: כביש 90 הסלול בצפון ים המלח -> אזור היישוב אבנת ומפרצי התצפית הבטוחים (רכב פרטי; כביש 90 בגשר קדרון מועד לחסימה — אין לחצות זרימה)
+  geology_he: אגן עירוני נרחב במזרח ירושלים + קירטון סנוני אטום במדבר יהודה -> גלי שיטפון מהירים ועוצמתיים
+  watershed_center:
+    lat: 31.715
+    lon: 35.335
+    radar_zoom: 11
+  observation_point_coords:
+    lat: 31.6793
+    lon: 35.4365
+  ims_rss_keywords:
+  - מדבר יהודה
+  - ים המלח
+  - ירושלים
+  - Judean Desert
+  - Dead Sea
+  stations:
+  - station_id: 23
+    name_he: ירושלים מרכז (אגן עליון)
+    weight: 1.0
+    eta_minutes_min: 60
+    eta_minutes_max: 135
+    rain_channel_id: 1
+  - station_id: 218
+    name_he: מעלה אדומים
+    weight: 0.9
+    eta_minutes_min: 45
+    eta_minutes_max: 100
+    rain_channel_id: 1
+  - station_id: 210
+    name_he: מצוקי דרגות
+    weight: 0.85
+    eta_minutes_min: 25
+    eta_minutes_max: 60
+    rain_channel_id: 1
+  hydrometric_station:
+    station_id: null
+    name_he: אין תחנה הידרומטרית פעילה בנחל קדרון
+    flow_threshold_m3s: 0.5
+    level_jump_cm: 15.0
+  thresholds:
+    dry_soil:
+      min_mm_30m: 7.5
+      min_mm_60m: 11.0
+    wet_soil:
+      min_mm_30m: 4.4
+      min_mm_60m: 6.8
+    soil_moisture_wet_threshold: 0.15
+    soil_saturation_48h_mm: 10.0
+  cooldown_minutes: 180
+- id: nahal_zohar
+  name_he: נחל זוהר
+  region_he: מדבר יהודה וים המלח
+  basin_he: אגן נחל זוהר (ערד–נווה זוהר)
+  basin_area_km2: 44.0
+  observation_point_name: מפרצי התצפית על כביש 31 (ערד–עין בוקק)
+  access_he: כביש 31 הסלול בירידה מערד לנווה זוהר — עצירה במפרצי התצפית המוסדרים בלבד (רכב פרטי; צפייה בטוחה מגבוה על הקניון)
+  geology_he: קירטון סנוני וגיר מדברי תלול בירידה מבקעת ערד לים המלח -> נגר מהיר בגשמים חזקים בערד
+  watershed_center:
+    lat: 31.185
+    lon: 35.255
+    radar_zoom: 11
+  observation_point_coords:
+    lat: 31.1375
+    lon: 35.309
+  ims_rss_keywords:
+  - מדבר יהודה
+  - ים המלח
+  - צפון הנגב
+  - ערד
+  - Dead Sea
+  stations:
+  - station_id: 29
+    name_he: ערד (אגן עליון)
+    weight: 1.0
+    eta_minutes_min: 30
+    eta_minutes_max: 75
+    rain_channel_id: 1
+  - station_id: 65
+    name_he: סדום (ים המלח)
+    weight: 0.85
+    eta_minutes_min: 20
+    eta_minutes_max: 50
+    rain_channel_id: 12
+  hydrometric_station:
+    station_id: null
+    name_he: אין תחנה הידרומטרית פעילה בנחל זוהר
+    flow_threshold_m3s: 0.5
+    level_jump_cm: 15.0
+  thresholds:
+    dry_soil:
+      min_mm_30m: 7.0
+      min_mm_60m: 10.5
+    wet_soil:
+      min_mm_30m: 4.2
+      min_mm_60m: 6.5
+    soil_moisture_wet_threshold: 0.15
+    soil_saturation_48h_mm: 10.0
+  cooldown_minutes: 180
+- id: mapalei_parod
+  name_he: מפלי פרוד (נחל צלמון עילי)
+  region_he: גליל עליון ומערבי
+  basin_he: תת-אגן נחל פרוד / צלמון עליון (מורדות הר מירון)
+  basin_area_km2: 28.0
+  observation_point_name: חניון מפלי פרוד בכניסה למושב פרוד (כביש 866)
+  access_he: כביש 866 -> חניון כורכר מוסדר ממש בכניסה למושב פרוד + 2 דק' הליכה למפלונים המדורגים (רכב פרטי; זהירות בסלעי גיר חלקים)
+  geology_he: מורדות הר מירון — סלעי גיר ודולומיט קארסטיים עם קרקע טרה-רוסה -> שוצף בעוצמה מיד לאחר גשם חזק או רוויה
+  watershed_center:
+    lat: 32.955
+    lon: 35.425
+    radar_zoom: 11
+  observation_point_coords:
+    lat: 32.9418
+    lon: 35.4322
+  ims_rss_keywords:
+  - גליל עליון
+  - גליל
+  - צפון
+  - Galilee
+  - Upper Galilee
+  stations:
+  - station_id: 269
+    name_he: חרשים (מורדות מירון)
+    weight: 1.0
+    eta_minutes_min: 25
+    eta_minutes_max: 70
+    rain_channel_id: 1
+  - station_id: 62
+    name_he: צפת הר כנען
+    weight: 0.95
+    eta_minutes_min: 25
+    eta_minutes_max: 70
+    rain_channel_id: 1
+  - station_id: 123
+    name_he: עמיעד
+    weight: 0.85
+    eta_minutes_min: 30
+    eta_minutes_max: 80
+    rain_channel_id: 1
+  hydrometric_station:
+    station_id: null
+    name_he: אין תחנה הידרומטרית פעילה במפלי פרוד
+    flow_threshold_m3s: 1.0
+    level_jump_cm: 20.0
+  thresholds:
+    dry_soil:
+      min_mm_30m: 11.0
+      min_mm_60m: 17.0
+    wet_soil:
+      min_mm_30m: 8.0
+      min_mm_60m: 12.5
+    soil_moisture_wet_threshold: 0.28
+    soil_saturation_48h_mm: 20.0
   cooldown_minutes: 180

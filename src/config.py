@@ -138,6 +138,7 @@ class AppSettings(BaseModel):
     ims_api_token: Optional[str] = None
     telegram_bot_token: Optional[str] = None
     telegram_channel_id: Optional[str] = None
+    dashboard_message_id: Optional[int] = None
     admin_chat_id: Optional[str] = None
     state_db_path: Path = Path("data/state.db")
     events_log_path: Path = Path("data/events_log.csv")
@@ -151,10 +152,18 @@ class AppSettings(BaseModel):
     @classmethod
     def from_env(cls, env_file: Optional[Path] = None) -> "AppSettings":
         load_dotenv(dotenv_path=env_file, override=False)
+        raw_dashboard_id = (os.getenv("CHANNEL_DASHBOARD_MESSAGE_ID") or "").strip()
+        dashboard_message_id: Optional[int] = None
+        if raw_dashboard_id:
+            try:
+                dashboard_message_id = int(raw_dashboard_id)
+            except ValueError:
+                dashboard_message_id = None
         return cls(
             ims_api_token=os.getenv("IMS_API_TOKEN") or None,
             telegram_bot_token=os.getenv("BOT_TOKEN") or os.getenv("TELEGRAM_BOT_TOKEN") or None,
             telegram_channel_id=os.getenv("TELEGRAM_CHANNEL_ID") or None,
+            dashboard_message_id=dashboard_message_id,
             admin_chat_id=os.getenv("ADMIN_CHAT_ID") or None,
             state_db_path=Path(os.getenv("STATE_DB_PATH", "data/state.db")),
             events_log_path=Path(os.getenv("EVENTS_LOG_PATH", "data/events_log.csv")),

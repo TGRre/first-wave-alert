@@ -44,6 +44,25 @@ class QueryActionResult:
 
 TELEGRAM_TEXT_LIMIT = 4000
 
+SUMMARY_LEGEND_HE = (
+    "📖 <b>מקרא והסבר קצר:</b>\n"
+    "• <b>צבע אזור:</b> 🟢 שקט | 🟠 אזהרת שמ\"ט (מתחת לסף) | 🔴 מוקד מתחמם/פעיל "
+    "(🟡 מעל 50% מהסף · 🌊 התראת גל ראשון · 🚨 שיטפון מאומת)\n"
+    "• <b>גשם (30ד' / 60ד' מול סף):</b> שיא המשקעים ב-30 דק' ובשעה האחרונה מול הסף לשיטפון "
+    "(ערכים זהים = כל הגשם ירד במטח של עד 30 דק')\n"
+    "• <b>🌱 לחות קרקע / רוויים:</b> ממוצע לחות הקרקע העליונה ומספר נחלים רוויים "
+    "(קרקע רוויה מורידה את סף הגשם לשיטפון)\n"
+    "• <b>🏛️ שמ\"ט · ⏱️ ETA · 💧 זרימה:</b> אזהרה רשמית פעילה · זמן הגעה משוער לגל הראשון · "
+    "ספיקה מתחנת רשות המים"
+)
+
+STREAM_CARD_LEGEND_HE = (
+    "ℹ️ <b>הסבר קצר:</b> "
+    "30/60 דק' = גשם בשיא חצי שעה ובשעה האחרונה מול סף השיטפון (זהים כשהגשם ירד במטח קצר) | "
+    "48 שע' ולחות קרקע = קרקע רוויה מורידה את הסף | "
+    "🏛️ שמ\"ט = אזהרה רשמית | ⏱️ חלון הגעה = זמן משוער לגל הראשון"
+)
+
 
 def group_streams_by_region(
     streams: list[StreamConfig],
@@ -110,16 +129,37 @@ def build_region_streams_keyboard(streams: list[StreamConfig]) -> dict[str, Any]
     return {"inline_keyboard": rows}
 
 
-def build_stream_detail_keyboard(stream_id: str) -> dict[str, Any]:
+def build_waze_url(lat: float, lon: float) -> str:
+    """Build a direct Waze navigation deep link for WGS84 coordinates."""
+    return f"https://waze.com/ul?ll={lat:.5f},{lon:.5f}&navigate=yes"
+
+
+def build_google_maps_url(lat: float, lon: float) -> str:
+    """Build a direct Google Maps pin/navigation link for WGS84 coordinates."""
+    return f"https://www.google.com/maps/search/?api=1&query={lat:.5f},{lon:.5f}"
+
+
+def build_stream_detail_keyboard(
+    stream_id: str,
+    stream: Optional[StreamConfig] = None,
+) -> dict[str, Any]:
     """Build inline keyboard shown under a single-stream status card."""
-    return {
-        "inline_keyboard": [
+    rows: list[list[dict[str, str]]] = []
+    if stream is not None:
+        coords = stream.marker_coords
+        rows.append(
             [
-                {"text": "🔄 רענן מקום זה", "callback_data": f"status:{stream_id}"},
-                {"text": "📋 כל המקומות", "callback_data": "status:menu"},
+                {"text": "🚗 ניווט Waze", "url": build_waze_url(coords.lat, coords.lon)},
+                {"text": "🗺️ Google Maps", "url": build_google_maps_url(coords.lat, coords.lon)},
             ]
+        )
+    rows.append(
+        [
+            {"text": "🔄 רענן מקום זה", "callback_data": f"status:{stream_id}"},
+            {"text": "📋 כל המקומות", "callback_data": "status:menu"},
         ]
-    }
+    )
+    return {"inline_keyboard": rows}
 
 
 def _status_badge(
@@ -287,6 +327,14 @@ def format_stream_status_card(
 
     if stream.access_he:
         lines.append(f"🚗 <b>גישה:</b> {html.escape(stream.access_he)}")
+    if stream.observation_point_coords is not None:
+        coords = stream.observation_point_coords
+        waze_url = html.escape(build_waze_url(coords.lat, coords.lon), quote=True)
+        gmaps_url = html.escape(build_google_maps_url(coords.lat, coords.lon), quote=True)
+        lines.append(
+            f'🧭 <b>ניווט לנקודת התצפית:</b> '
+            f'<a href="{waze_url}">Waze</a> | <a href="{gmaps_url}">Google Maps</a>'
+        )
     if stream.geology_he:
         lines.append(f"🪨 <b>אופי האדמה והמסלע:</b> {html.escape(stream.geology_he)}")
 
@@ -344,6 +392,8 @@ def format_stream_status_card(
         updated_local = snapshot.evaluated_at.astimezone(local_tz).strftime("%d/%m %H:%M")
         lines.append(f"🕒 <i>עודכן לאחרונה (שעון ישראל): {updated_local}</i>")
 
+    lines.append("")
+    lines.append(STREAM_CARD_LEGEND_HE)
     lines.append("")
     lines.append(SAFETY_DISCLAIMER_HE)
     return "\n".join(lines)
@@ -524,6 +574,8 @@ def format_all_places_summary(
         lines.append(
             f"🕒 <i>עודכן לאחרונה (שעון ישראל): {latest_ts.astimezone(local_tz).strftime('%d/%m %H:%M')}</i>"
         )
+    lines.append("")
+    lines.append(SUMMARY_LEGEND_HE)
     lines.append("\nבחר אזור מהתפריט או כתוב שם נחל לפירוט אגן ניקוז, מסלע, לחות קרקע ותחנות.")
     return _truncate_telegram_text("\n".join(lines))
 
@@ -556,6 +608,8 @@ def format_channel_dashboard(
                 max_active_details=6,
             )
         )
+        lines.append("")
+        lines.append(SUMMARY_LEGEND_HE)
         lines.append("")
         lines.append(
             "💬 <i>לפירוט אגן ניקוז, אופי האדמה, לחות קרקע ותחנת מדידה של כל נחל — לחצו על הבוט למטה.</i>"
@@ -595,6 +649,8 @@ def format_channel_dashboard(
             lines.append("  ⏳ ממתין למדידה ראשונה...")
         lines.append(_format_flow_line(stream, rec, snap, compact=True))
 
+    lines.append("")
+    lines.append(SUMMARY_LEGEND_HE)
     lines.append("")
     lines.append(SAFETY_DISCLAIMER_HE)
     return _truncate_telegram_text("\n".join(lines))
@@ -929,7 +985,7 @@ class PlaceQueryHandler:
             snapshot,
             tz_name=self.tz_name,
         )
-        keyboard = build_stream_detail_keyboard(stream.id)
+        keyboard = build_stream_detail_keyboard(stream.id, stream=stream)
         delivery = self.notifier.send_chat_message(
             chat_id,
             text,

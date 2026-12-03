@@ -223,6 +223,8 @@ def test_auto_confirmation_via_mock_flow_from_watch_and_idle(tmp_path: Path) -> 
     sent_requests: list[tuple[str, dict]] = []
 
     def _tg_handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path.endswith("/getMe"):
+            return httpx.Response(200, json={"ok": True, "result": {"username": "FirstWave11Bot"}})
         body = json.loads(req.content.decode("utf-8")) if req.content else {}
         sent_requests.append((req.url.path, body))
         msg_id = 100 + len(sent_requests)
@@ -259,12 +261,12 @@ def test_auto_confirmation_via_mock_flow_from_watch_and_idle(tmp_path: Path) -> 
             water_authority_client=wa,
         )
 
-        # Pass 1: dry_spike + mock_flow=3.2 -> Watch Alert + Admin HITL + Confirmed Flood reply!
+        # Pass 1: dry_spike + mock_flow=3.2 -> Watch Alert + Confirmed Flood reply (no Admin verify message!)
         outcomes = runner.run_once(stream_id="nahal_og", dry_run=False, include_radar=False, now=t0)
         out = outcomes[0]
         assert out.delivery is not None and out.delivery.delivered is True
         assert out.delivery.message_id == 101
-        assert out.admin_prompt_delivery is not None and out.admin_prompt_delivery.delivered is True
+        assert out.admin_prompt_delivery is None
         assert out.verification is not None and out.verification.confirmed is True
         assert out.verification.previous_state == StreamState.WATCH_ALERT_SENT
         assert out.verification.new_state == StreamState.CONFIRMED_FLOOD
@@ -272,11 +274,10 @@ def test_auto_confirmation_via_mock_flow_from_watch_and_idle(tmp_path: Path) -> 
         assert "3.20" in out.confirmation_delivery.message_text
         assert state.get_stream_state("nahal_og").state == StreamState.CONFIRMED_FLOOD
 
-        # Verify Admin HITL message had inline buttons & confirmation replied to watch message_id=101
-        admin_req = sent_requests[1][1]
-        assert admin_req["chat_id"] == "999001"
-        assert admin_req["reply_markup"] == build_admin_inline_keyboard("nahal_og")
-        confirm_req = sent_requests[2][1]
+        # Verify NO message was sent to ADMIN_CHAT_ID and confirmation replied to watch message_id=101
+        assert len(sent_requests) == 2
+        assert all(req_body.get("chat_id") != "999001" for _, req_body in sent_requests)
+        confirm_req = sent_requests[1][1]
         assert confirm_req["chat_id"] == "@flood_channel"
         assert confirm_req["reply_to_message_id"] == 101
 

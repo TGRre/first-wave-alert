@@ -19,6 +19,9 @@ from src.models import (
 )
 
 HIGH_SEVERITY_RATIO = 1.5
+# IMS Envista stations routinely publish 10-min observations with a 15–40 min delay.
+# Anchor the active 60m window to the latest published reading when it is within this lag.
+MAX_STATION_LAG_MINUTES = 60
 
 
 def evaluate_stream(
@@ -182,29 +185,47 @@ def compute_station_window_stats(
 ) -> tuple[float, float, float, Optional[datetime]]:
     """Compute (peak_30m_mm, active_60m_mm, antecedent_48h_mm, peak_time_utc).
 
-    Windows relative to `now`:
-      - Active 60m window: (now - 60m, now]
+    IMS Envista 10-minute stations commonly publish with a 15–40 minute reporting lag.
+    When a station has a fresh observation within MAX_STATION_LAG_MINUTES of `now`,
+    anchor the active 60m window to `latest_ts` (`effective_end`) so all 6 ten-minute
+    readings (a true full 60 minutes) are evaluated instead of being truncated to ~20–30m.
+    Offline/stale stations (> MAX_STATION_LAG_MINUTES old) remain anchored to `now`
+    so old rainfall never triggers stale alerts.
+
+    Windows relative to `effective_end`:
+      - Active 60m window: (effective_end - 60m, effective_end]
       - Peak 30m sliding window: max over t_end in active 60m of sum in (t_end - 30m, t_end]
-      - Antecedent 48h window (excluding current 1h): [now - 48h, now - 60m]
+      - Antecedent 48h window (excluding active 1h): [effective_end - 48h, effective_end - 60m]
     """
     ref_now = _ensure_utc(now)
-    cutoff_48h = ref_now - timedelta(hours=48)
-    cutoff_60m = ref_now - timedelta(minutes=60)
+    raw_cutoff_48h = ref_now - timedelta(hours=48)
+    max_future = ref_now + timedelta(minutes=10)
 
     normalized = sorted(
         (
             RainSample(timestamp=_ensure_utc(s.timestamp), mm=max(0.0, float(s.mm)))
             for s in samples
-            if cutoff_48h <= _ensure_utc(s.timestamp) <= ref_now + timedelta(minutes=10)
+            if raw_cutoff_48h <= _ensure_utc(s.timestamp) <= max_future
         ),
         key=lambda s: s.timestamp,
     )
+    if not normalized:
+        return 0.0, 0.0, 0.0, None
+
+    latest_ts = normalized[-1].timestamp
+    if (ref_now - latest_ts) <= timedelta(minutes=MAX_STATION_LAG_MINUTES):
+        effective_end = latest_ts
+    else:
+        effective_end = ref_now
+
+    cutoff_48h = effective_end - timedelta(hours=48)
+    cutoff_60m = effective_end - timedelta(minutes=60)
 
     antecedent_48h_mm = sum(
         s.mm for s in normalized if cutoff_48h <= s.timestamp <= cutoff_60m
     )
 
-    active_60m = [s for s in normalized if cutoff_60m < s.timestamp <= ref_now + timedelta(minutes=10)]
+    active_60m = [s for s in normalized if cutoff_60m < s.timestamp <= effective_end]
     if not active_60m:
         return 0.0, 0.0, round(antecedent_48h_mm, 4), None
 

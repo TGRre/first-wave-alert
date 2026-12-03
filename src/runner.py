@@ -52,6 +52,7 @@ class StreamRunOutcome:
     verification: Optional[VerificationResult] = None
     confirmation_delivery: Optional[DeliveryResult] = None
     stream_state: Optional[StreamState] = None
+    deleted_message_ids: tuple[int, ...] = ()
 
 
 class FirstWaveRunner:
@@ -304,6 +305,8 @@ class FirstWaveRunner:
                 existing_id = int(existing_raw)
             except ValueError:
                 existing_id = None
+        if existing_id is None and self.settings.dashboard_message_id is not None:
+            existing_id = self.settings.dashboard_message_id
 
         cached_username = self.state_manager.get_meta("bot_username")
         delivery = self.notifier.upsert_channel_dashboard(
@@ -332,6 +335,44 @@ class FirstWaveRunner:
             )
         elif not delivery.delivered:
             logger.warning("Channel dashboard update failed: %s", delivery.error)
+
+    def _cleanup_old_alert_messages(
+        self,
+        stream_id: str,
+        message_ids: list[int],
+        *,
+        dry_run: bool = False,
+    ) -> list[int]:
+        """Delete outdated alert messages for a stream from the Telegram channel (never the dashboard)."""
+        dashboard_raw = self.state_manager.get_meta("channel_dashboard_message_id")
+        dashboard_id: Optional[int] = None
+        if dashboard_raw:
+            try:
+                dashboard_id = int(dashboard_raw)
+            except ValueError:
+                dashboard_id = None
+
+        deleted: list[int] = []
+        for msg_id in message_ids:
+            if dashboard_id is not None and msg_id == dashboard_id:
+                continue
+            if dry_run:
+                deleted.append(msg_id)
+                continue
+            if not self.notifier.bot_token or not self.notifier.channel_id:
+                continue
+            if self.notifier.delete_message(self.notifier.channel_id, msg_id):
+                deleted.append(msg_id)
+
+        if deleted:
+            self.state_manager.remove_active_alert_message_ids(stream_id, deleted)
+            logger.info(
+                "Deleted %d outdated alert message(s) for %s: %s",
+                len(deleted),
+                stream_id,
+                deleted,
+            )
+        return deleted
 
     def _process_stream(
         self,
@@ -433,6 +474,36 @@ class FirstWaveRunner:
         cooldown: Optional[CooldownDecision] = None
         delivery: Optional[DeliveryResult] = None
         admin_prompt_delivery: Optional[DeliveryResult] = None
+        deleted_message_ids: list[int] = []
+
+        # Delete outdated alert messages once rain turns off in the watershed (0 mm over last 60m)
+        # or after the stream has subsided to IDLE with no active flood flow.
+        active_msg_ids = self.state_manager.get_active_alert_message_ids(stream.id)
+        current_state = self.state_manager.get_stream_state(stream.id).state
+        rain_turned_off = (
+            not evaluation.should_alert
+            and evaluation.peak_mm_60m <= 0.0
+            and not flow_active
+        )
+        if rain_turned_off and current_state != StreamState.IDLE:
+            self.state_manager.transition_to_idle(stream.id, updated_at=ref_now)
+            current_state = StreamState.IDLE
+            logger.info(
+                "Stream %s returned to IDLE (rain turned off in watershed & no active flow)",
+                stream.id,
+            )
+
+        if (
+            active_msg_ids
+            and not evaluation.should_alert
+            and not flow_active
+            and current_state == StreamState.IDLE
+        ):
+            deleted_message_ids = self._cleanup_old_alert_messages(
+                stream.id,
+                active_msg_ids,
+                dry_run=dry_run,
+            )
 
         if evaluation.should_alert:
             # 7. Cooldown, Confirmed-Flood Lock, & Escalation Override check
@@ -473,12 +544,19 @@ class FirstWaveRunner:
                     )
 
                 # 9. Broadcast Watch Alert to Telegram channel (or dry-run)
+                cached_username = self.state_manager.get_meta("bot_username")
                 delivery = self.notifier.send_alert(
                     evaluation,
                     radar_png=radar_png,
+                    bot_username=cached_username,
                     dry_run=dry_run,
                     output_dir=self.settings.output_dir,
                 )
+                if not cached_username and self.notifier._cached_bot_username:
+                    self.state_manager.set_meta(
+                        "bot_username",
+                        self.notifier._cached_bot_username,
+                    )
 
                 if delivery.delivered:
                     self.state_manager.record_alert(
@@ -492,22 +570,6 @@ class FirstWaveRunner:
                         delivery.method,
                         delivery.message_id,
                     )
-
-                    # 10. Send private Admin HITL inline-button verification prompt
-                    admin_prompt_delivery = self.notifier.send_admin_verification_prompt(
-                        evaluation,
-                        channel_message_id=delivery.message_id,
-                        dry_run=dry_run,
-                    )
-                    if (
-                        admin_prompt_delivery is not None
-                        and admin_prompt_delivery.delivered
-                        and admin_prompt_delivery.message_id is not None
-                    ):
-                        self.state_manager.update_admin_message_id(
-                            stream.id,
-                            admin_prompt_delivery.message_id,
-                        )
                 else:
                     logger.error(
                         "Alert delivery FAILED for %s: %s",
@@ -538,4 +600,5 @@ class FirstWaveRunner:
             verification=verification,
             confirmation_delivery=confirmation_delivery,
             stream_state=final_state,
+            deleted_message_ids=tuple(deleted_message_ids),
         )

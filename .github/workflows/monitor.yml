@@ -68,12 +68,23 @@ jobs:
           restore-keys: |
             first-wave-state-
 
+      - name: Hydrate state.db from live-data branch on cache miss
+        if: ${{ !inputs.reset_state }}
+        run: |
+          if [ ! -f data/state.db ]; then
+            mkdir -p data
+            if git fetch --depth=1 origin live-data 2>/dev/null && git show origin/live-data:snapshots.json > data/seed_snapshots.json 2>/dev/null; then
+              python -c "import json; from src.state import StateManager; StateManager('data/state.db').import_live_data(json.load(open('data/seed_snapshots.json', encoding='utf-8')))"
+              rm -f data/seed_snapshots.json
+              echo "Hydrated data/state.db from live-data/snapshots.json."
+            fi
+          fi
+
       - name: Run First Wave Alert monitoring cycle
         env:
           IMS_API_TOKEN: ${{ secrets.IMS_API_TOKEN }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
-          ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
           APP_TIMEZONE: Asia/Jerusalem
           STATE_DB_PATH: data/state.db
           EVENTS_LOG_PATH: data/events_log.csv

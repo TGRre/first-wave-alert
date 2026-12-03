@@ -32,6 +32,7 @@ _PHASE2_MIGRATION_COLUMNS: tuple[tuple[str, str], ...] = (
     ("confirmation_source", "TEXT"),
     ("confirmed_flow_m3s", "REAL"),
     ("updated_at", "TEXT"),
+    ("active_message_ids", "TEXT NOT NULL DEFAULT '[]'"),
 )
 
 
@@ -72,7 +73,8 @@ class StateManager:
                     confirmation_source TEXT,
                     confirmed_flow_m3s REAL,
                     alert_count INTEGER NOT NULL DEFAULT 0,
-                    updated_at TEXT
+                    updated_at TEXT,
+                    active_message_ids TEXT NOT NULL DEFAULT '[]'
                 )
                 """
             )
@@ -302,6 +304,10 @@ class StateManager:
         ts = _ensure_utc(sent_at or datetime.now(timezone.utc)).isoformat()
         severity_val = evaluation.severity.value if evaluation.severity else "unknown"
         peak_intensity = round(max(evaluation.peak_mm_30m, evaluation.peak_mm_60m), 2)
+        active_ids = self.get_active_alert_message_ids(evaluation.stream_id)
+        if channel_message_id is not None and channel_message_id not in active_ids:
+            active_ids.append(channel_message_id)
+        active_ids_json = json.dumps(active_ids)
 
         with self._connect() as conn:
             conn.execute(
@@ -311,8 +317,8 @@ class StateManager:
                     peak_intensity_mm, peak_mm_30m, peak_mm_60m, severity,
                     channel_message_id, admin_message_id,
                     confirmed_at, confirmation_source, confirmed_flow_m3s,
-                    alert_count, updated_at
-                ) VALUES (?, 'WATCH_ALERT_SENT', ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, 1, ?)
+                    alert_count, updated_at, active_message_ids
+                ) VALUES (?, 'WATCH_ALERT_SENT', ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, 1, ?, ?)
                 ON CONFLICT(stream_id) DO UPDATE SET
                     state = 'WATCH_ALERT_SENT',
                     last_alert_at = excluded.last_alert_at,
@@ -327,7 +333,8 @@ class StateManager:
                     confirmation_source = NULL,
                     confirmed_flow_m3s = NULL,
                     alert_count = stream_alerts.alert_count + 1,
-                    updated_at = excluded.updated_at
+                    updated_at = excluded.updated_at,
+                    active_message_ids = excluded.active_message_ids
                 """,
                 (
                     evaluation.stream_id,
@@ -340,6 +347,7 @@ class StateManager:
                     channel_message_id,
                     admin_message_id,
                     ts,
+                    active_ids_json,
                 ),
             )
             conn.execute(
@@ -371,6 +379,53 @@ class StateManager:
                 (admin_message_id, stream_id),
             )
 
+    def get_active_alert_message_ids(self, stream_id: str) -> list[int]:
+        """Return all stored, not-yet-deleted Telegram channel alert message IDs for a stream."""
+        row = self.get_last_alert(stream_id)
+        if row is None:
+            return []
+        ids: list[int] = []
+        raw_list = row.get("active_message_ids")
+        if raw_list:
+            try:
+                parsed = json.loads(str(raw_list))
+                if isinstance(parsed, list):
+                    for item in parsed:
+                        try:
+                            val = int(item)
+                            if val not in ids:
+                                ids.append(val)
+                        except (TypeError, ValueError):
+                            pass
+            except json.JSONDecodeError:
+                pass
+        legacy_id = row.get("channel_message_id")
+        if legacy_id is not None:
+            try:
+                val = int(legacy_id)
+                if val not in ids:
+                    ids.append(val)
+            except (TypeError, ValueError):
+                pass
+        return ids
+
+    def remove_active_alert_message_ids(self, stream_id: str, deleted_ids: list[int]) -> None:
+        """Remove deleted channel alert message IDs from stream_alerts."""
+        if not deleted_ids:
+            return
+        deleted_set = set(deleted_ids)
+        remaining = [mid for mid in self.get_active_alert_message_ids(stream_id) if mid not in deleted_set]
+        new_primary = remaining[-1] if remaining else None
+        with self._connect() as conn:
+            conn.execute(
+                """
+                UPDATE stream_alerts
+                SET channel_message_id = ?, active_message_ids = ?
+                WHERE stream_id = ?
+                """,
+                (new_primary, json.dumps(remaining), stream_id),
+            )
+
     def transition_to_confirmed(
         self,
         stream_id: str,
@@ -383,6 +438,10 @@ class StateManager:
         """Transition stream (from IDLE or WATCH_ALERT_SENT) to CONFIRMED_FLOOD."""
         ts = _ensure_utc(confirmed_at or datetime.now(timezone.utc)).isoformat()
         existing = self.get_stream_state(stream_id)
+        active_ids = self.get_active_alert_message_ids(stream_id)
+        if channel_message_id is not None and channel_message_id not in active_ids:
+            active_ids.append(channel_message_id)
+        active_ids_json = json.dumps(active_ids)
 
         with self._connect() as conn:
             conn.execute(
@@ -391,15 +450,16 @@ class StateManager:
                     stream_id, state, last_alert_at, alert_sent_at,
                     peak_intensity_mm, peak_mm_30m, peak_mm_60m, severity,
                     channel_message_id, confirmed_at, confirmation_source,
-                    confirmed_flow_m3s, alert_count, updated_at
-                ) VALUES (?, 'CONFIRMED_FLOOD', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+                    confirmed_flow_m3s, alert_count, updated_at, active_message_ids
+                ) VALUES (?, 'CONFIRMED_FLOOD', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
                 ON CONFLICT(stream_id) DO UPDATE SET
                     state = 'CONFIRMED_FLOOD',
                     confirmed_at = excluded.confirmed_at,
                     confirmation_source = excluded.confirmation_source,
                     confirmed_flow_m3s = COALESCE(excluded.confirmed_flow_m3s, stream_alerts.confirmed_flow_m3s),
                     channel_message_id = COALESCE(stream_alerts.channel_message_id, excluded.channel_message_id),
-                    updated_at = excluded.updated_at
+                    updated_at = excluded.updated_at,
+                    active_message_ids = excluded.active_message_ids
                 """,
                 (
                     stream_id,
@@ -414,6 +474,7 @@ class StateManager:
                     source.value,
                     flow_m3s,
                     ts,
+                    active_ids_json,
                 ),
             )
             conn.execute(
@@ -613,20 +674,28 @@ class StateManager:
         return result
 
     def export_live_data(self) -> dict[str, object]:
-        """Export all persisted snapshots and stream lifecycle states as a compact JSON dict."""
+        """Export all persisted snapshots, stream lifecycle states, and safe dashboard metadata."""
+        exported_meta_keys = ("channel_dashboard_message_id", "bot_username")
         with self._connect() as conn:
             snap_rows = [dict(r) for r in conn.execute("SELECT * FROM stream_snapshots").fetchall()]
             state_rows = [dict(r) for r in conn.execute("SELECT * FROM stream_alerts").fetchall()]
+            meta_rows = conn.execute(
+                "SELECT key, value FROM bot_meta WHERE key IN (?, ?)",
+                exported_meta_keys,
+            ).fetchall()
+            meta = {str(r["key"]): str(r["value"]) for r in meta_rows}
         return {
             "exported_at": datetime.now(timezone.utc).isoformat(),
             "snapshots": snap_rows,
             "states": state_rows,
+            "meta": meta,
         }
 
     def import_live_data(self, payload: dict[str, object]) -> int:
-        """Hydrate snapshots and stream lifecycle states from an exported JSON payload."""
+        """Hydrate snapshots, stream lifecycle states, and safe metadata from an exported JSON payload."""
         snap_rows = payload.get("snapshots")
         state_rows = payload.get("states")
+        meta_map = payload.get("meta")
         loaded = 0
         with self._connect() as conn:
             if isinstance(snap_rows, list):
@@ -699,8 +768,8 @@ class StateManager:
                             peak_intensity_mm, peak_mm_30m, peak_mm_60m, severity,
                             channel_message_id, admin_message_id,
                             confirmed_at, confirmation_source, confirmed_flow_m3s,
-                            alert_count, updated_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            alert_count, updated_at, active_message_ids
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         ON CONFLICT(stream_id) DO UPDATE SET
                             state = excluded.state,
                             last_alert_at = excluded.last_alert_at,
@@ -715,7 +784,8 @@ class StateManager:
                             confirmation_source = excluded.confirmation_source,
                             confirmed_flow_m3s = excluded.confirmed_flow_m3s,
                             alert_count = excluded.alert_count,
-                            updated_at = excluded.updated_at
+                            updated_at = excluded.updated_at,
+                            active_message_ids = excluded.active_message_ids
                         """,
                         (
                             str(row["stream_id"]),
@@ -733,8 +803,21 @@ class StateManager:
                             row.get("confirmed_flow_m3s"),
                             int(row.get("alert_count") or 0),
                             row.get("updated_at"),
+                            str(row.get("active_message_ids") or "[]"),
                         ),
                     )
+
+            if isinstance(meta_map, dict):
+                for key in ("channel_dashboard_message_id", "bot_username"):
+                    val = meta_map.get(key)
+                    if val is not None and str(val).strip():
+                        conn.execute(
+                            """
+                            INSERT INTO bot_meta (key, value) VALUES (?, ?)
+                            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                            """,
+                            (key, str(val).strip()),
+                        )
         return loaded
 
     def reset(self, stream_id: Optional[str] = None) -> None:
